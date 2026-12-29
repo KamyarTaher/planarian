@@ -70,8 +70,8 @@ The recording has counts and times but no socket errors, so this is worked out f
 * `chaos.txt` shows second cuts in the lab too. In rounds 1, 15 and 20, one kill left 16 clients with 20 to 22 writes
   and additions without an answer, and each client had one connection to lose.
 * The same judge and agent on Linux 6.8, in containers without Virtax, gave two errors, nothing unanswered and no fault
-  in 14 of 14 rounds when the agent ended during the last look and had 200 idle connections more to close. Without those
-  the second dial was refused in 16 of 16, which left one error.
+  in 14 of 14 rounds when the agent ended during the last look with 200 idle connections older than the judge's still to
+  close. Without those the second dial was refused in 16 of 16, which left one error.
 
 The judge now asks again, and an addition without an answer counts as it does under load. The same 14 rounds then gave
 no error and a whole last look. [A test](../internal/judge/client_test.go) cuts both connections, and fails with the two
