@@ -17,7 +17,7 @@ The ring divides, the request stream splits and the judge checks the answers. Th
 
 | What we checked | Result |
 | --- | --- |
-| [Fault injection](results/chaos.txt) on Virtax 0.1.26 | **29/29** scored rounds passed. **503,706** requests, **0** consistency faults. 225 operations had no reply. |
+| [Fault injection](results/chaos.txt) on Virtax 0.1.26 | **29/29** scored rounds passed. **503,706** requests, **0** consistency faults. 225 writes and additions had no reply. |
 | [Four client libraries](results/libraries.txt), three runs with two splits each | **699,757** requests, **0** errors, **0** wrong answers |
 | [Bounded handover model](internal/handover/walk_test.go), one split, two writes, two crashes | **1,399,440** reachable states explored |
 | [Mutation tests](lab/broken/main.go) | **24/24** missing protections detected |
@@ -95,9 +95,10 @@ and counters with increments. A repeated counter value or a read that contradict
 * **In the tests**: 24 protections are taken out of the program one at a time, and the tests notice all 24
   (`go run ./lab/broken`). The judge itself is held against trying every order, on 60,000 small histories.
 
-In two additional filmed agent restarts, the original shard recovered with the full slot range each time.
-The first run had 19 unanswered requests. The second had two request errors. The judge found zero consistency
-faults in both. [Both takes and their limits](results/README.md#filmed-runs) are separate from the 29 chaos rounds.
+In two additional filmed agent restarts, the original shard recovered with the full slot range each time, and the
+judge found zero consistency faults. The first run had 19 unanswered requests. The second had two request errors, which
+were a fault of the judge: the kill came during its last look at every key, and it did not ask again there. It does now.
+[The cause, the proof and the limits of both takes](results/README.md#filmed-runs) are separate from the 29 chaos rounds.
 
 ## Should you split at all?
 

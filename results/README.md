@@ -19,8 +19,9 @@ In the three status tables, guest labels replace the temporary VM addresses. All
 
 The historical chaos script checked that the slot counts summed to 16,384. That check alone cannot detect an
 overlap paired with a gap. The current script also compares the sorted slots to the entire range. The original log
-is preserved. Only the 29 rounds marked `yes` count, with 225 unanswered operations (`unknown`) included in 503,706.
-For these operations the judge considers both possible outcomes. The library tests separately check errors and answers.
+is preserved. Only the 29 rounds marked `yes` count, with 225 unanswered writes and additions (`unknown`) included in
+503,706. For these operations the judge considers both possible outcomes. The library tests separately check errors and
+answers.
 
 In `bench.jsonl`, `took_ms` is how long the move took, `during_ms` the longest that any request waited from its start until
 a second after its end, `before_ms` the same for the second and a half before it, and `p50_us` and `p99_us` are of the
@@ -44,8 +45,43 @@ The terminal used a separate run. Here are both takes of each experiment, in rec
 
 In the first split the moving slots closed for 20.28 ms. In the second they closed for 51.52 ms.
 These intervals exclude the pause for capture. After each restart, `planarian mend` left one shard serving all
-16,384 slots. Request errors count separately from consistency faults. We did not capture the cause of the two
-errors. The CLI now reports the first request error when the judge finds no consistency fault.
+16,384 slots. Request errors count separately from consistency faults, and the CLI now reports the first one when the
+judge finds no fault. "Without reply" counts writes and additions. A read without an answer proves nothing and is in no
+count.
+
+### The two request errors of restart 2
+
+They were a fault of the judge, not of the shard. After the load, one of its clients reads all 1,000 keys once more and
+adds one to each of 1,000 counters. This last look took a missing answer for a request error, and each of its two loops
+stopped at the first one. Two was the most it could report.
+
+1. **The kill came late.** The host was busier than in restart 1. The agent ended 11.0 s after the judge had begun, not
+   7.2 s, and the load lasts 9 s.
+2. **The first error** was a `GET` whose connection the kill cut.
+3. **The second error** was the first `INCR`. The client dialled again at once. Linux closes a dying process's sockets
+   newest first, so the agent's listener was still open: the kernel accepted the connection and then reset it. A refused
+   connection would have been no error, as the client tries again until the agent is back.
+
+The recording has counts and times but no socket errors, so this is worked out from what there is:
+
+* By its mix of writes, reads and additions, the run holds about 400 of the last look's reads and none of its additions.
+* The verdict was out 0.1 s after the kill. Virtax waits 1 s before it starts a guest service again, so no new agent had
+  answered.
+* `chaos.txt` shows second cuts in the lab too. In rounds 1, 15 and 20, one kill left 16 clients with 20 to 22 writes
+  and additions without an answer, and each client had one connection to lose.
+* The same judge and agent on Linux 6.8, in containers without Virtax, gave two errors, nothing unanswered and no fault
+  in 14 of 14 rounds when the agent ended during the last look and had 200 idle connections more to close. Without those
+  the second dial was refused in 16 of 16, which left one error.
+
+The judge now asks again, and an addition without an answer counts as it does under load. The same 14 rounds then gave
+no error and a whole last look. [A test](../internal/judge/client_test.go) cuts both connections, and fails with the two
+errors on the old code.
+
+So restart 2 proves less than restart 1. Its last look stopped before the agent was back, so no answer from after the
+restart was judged, and its longest wait is from before the kill. In restart 1 and in the chaos rounds the agents ended
+under load, and the judge went on after they were back.
+
+### The other scenes
 
 The performance plot comes from the 800,000-key courses above. Its peaks of 598 ms and 274 ms come from one run
 each. The README table reports medians over three quiet runs.

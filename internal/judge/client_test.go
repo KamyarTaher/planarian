@@ -2,6 +2,8 @@ package judge
 
 import (
 	"bufio"
+	"context"
+	"fmt"
 	"net"
 	"strings"
 	"sync"
@@ -11,6 +13,7 @@ import (
 )
 
 // node is a server that answers as it is told, and remembers what it was asked.
+// Where it is told nothing, it ends the connection without an answer.
 type node struct {
 	at    string
 	mu    sync.Mutex
@@ -42,7 +45,11 @@ func newNode(t *testing.T, answer func(line string) string) *node {
 					n.mu.Lock()
 					n.asked = append(n.asked, line)
 					n.mu.Unlock()
-					if _, err := conn.Write([]byte(answer(line) + "\r\n")); err != nil {
+					said := answer(line)
+					if said == "" {
+						return
+					}
+					if _, err := conn.Write([]byte(said + "\r\n")); err != nil {
 						return
 					}
 				}
@@ -105,5 +112,39 @@ func TestAClientGoesWhereItIsSent(t *testing.T) {
 	}
 	if old.heard() != "GET gone" || client.Moved != 1 {
 		t.Errorf("the old place was asked %q", old.heard())
+	}
+}
+
+// An agent can end while the judge looks at every key for the last time. That
+// cuts the open connection, and the next one too if it came before the kernel
+// had closed the dying agent's listener. Neither is an error of a request, and
+// the rest is still to be looked at.
+func TestTheLastLookGoesOnWhenAnAgentEnds(t *testing.T) {
+	const keys = 5
+	cut := map[string]bool{"GET end:r:3": true, "INCR end:n:0": true}
+	sums := map[string]int{}
+	var mu sync.Mutex
+	shard := newNode(t, func(line string) string {
+		mu.Lock()
+		defer mu.Unlock()
+		word, key, _ := strings.Cut(line, " ")
+		if word == "INCR" {
+			// It is done, though its answer may be lost.
+			sums[key]++
+		}
+		switch {
+		case cut[line]:
+			delete(cut, line)
+			return ""
+		case word == "INCR":
+			return fmt.Sprintf(":%d", sums[key])
+		}
+		return "$-1"
+	})
+	// With no time for a load, the last look is all there is.
+	v := Run(context.Background(), Dial(1, shard.at), Work{Keys: keys, Name: "end"})
+	if !v.OK() || v.Unknown != 1 || v.Reads != keys || v.Adds != keys+1 {
+		t.Fatalf("%d errors (%s), %d faults, %d unknown; %d reads and %d additions of %d keys",
+			v.Errors, v.Error, len(v.Faults), v.Unknown, v.Reads, v.Adds, keys)
 	}
 }

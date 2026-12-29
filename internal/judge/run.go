@@ -8,6 +8,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"planarian/internal/resp"
 )
 
 // Work is what the clients do.
@@ -33,7 +35,8 @@ type Bucket struct {
 // BucketTime is how long a step is.
 const BucketTime = 10 * time.Millisecond
 
-// Verdict is what the judge says.
+// Verdict is what the judge says. Unknown are the writes and additions without
+// an answer. A read without one proves nothing, and is not counted at all.
 type Verdict struct {
 	Requests int     `json:"requests"`
 	Writes   int     `json:"writes"`
@@ -262,26 +265,43 @@ func RunLive(ctx context.Context, clients []*Client, work Work, live *Live) Verd
 	wait.Wait()
 	worked := time.Since(base)
 
-	// What is there at the end counts as one more read of every key.
+	// What is there at the end counts as one more read of every key. An agent may
+	// end during this too: a request without an answer is no error then either,
+	// and is made again.
 	last := clients[0]
+	ask := func(op Op, word, name string) (resp.Value, Op, error) {
+		for until := time.Now().Add(answerLimit); ; time.Sleep(2 * time.Millisecond) {
+			op.Start = now()
+			value, err := last.Do(name, word, name)
+			op.End = now()
+			if err != ErrUnknown || time.Now().After(until) {
+				return value, op, err
+			}
+			if op.Kind == Add {
+				// It may have been done.
+				op.End = Never
+				all = append(all, op)
+			}
+		}
+	}
 	for key := range work.Keys {
-		start := now()
-		value, err := last.Do(name("r", key), "GET", name("r", key))
+		value, op, err := ask(Op{Key: int32(key), Kind: Read}, "GET", name("r", key))
 		if err != nil {
 			fail(err)
 			break
 		}
 		text, _, _ := strings.Cut(value.Text, " ")
-		all = append(all, Op{Key: int32(key), Kind: Read, Value: atoi(text), Start: start, End: now()})
+		op.Value = atoi(text)
+		all = append(all, op)
 	}
 	for key := range work.Keys {
-		start := now()
-		value, err := last.Do(name("n", key), "INCR", name("n", key))
+		value, op, err := ask(Op{Key: int32(key + work.Keys), Kind: Add}, "INCR", name("n", key))
 		if err != nil {
 			fail(err)
 			break
 		}
-		all = append(all, Op{Key: int32(key + work.Keys), Kind: Add, Value: value.Int, Start: start, End: now()})
+		op.Value = value.Int
+		all = append(all, op)
 	}
 
 	v := Verdict{Errors: int(errs.Load()), Seconds: worked.Seconds(), Start: base.UnixMicro()}
