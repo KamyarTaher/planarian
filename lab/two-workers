@@ -1,0 +1,32 @@
+#!/bin/bash
+# Runs inside the first of the lab's two VMs, under clients that are judged: a
+# split whose new half is made on the other worker, which has to fetch its memory
+# from the pool, and then a live move of that shard back by Virtax.
+#   lab/two-workers ROUNDS
+. /lab/env
+good=0 rounds=${1:-3}
+on() { planarian status -json 2>/dev/null | jq -r --arg name "$1" '.[] | select(.machine.Name == $name) | .machine.On'; }
+for round in $(seq "$rounds"); do
+    planarian down >/dev/null 2>&1
+    planarian up -cpus 2 -memory 384 >/dev/null 2>&1 || { echo "no shard"; exit 1; }
+    planarian fill -keys 50000 -value 200 >/dev/null || exit 1
+    home=$(on shop-s1)
+    other=$(vx node list 2>/dev/null | awk -v home="$home" '$2 == "worker" && $1 != home { print $1; exit }')
+    (planarian judge -clients 16 -rate 100 -keys 300 -time 12s -json >/tmp/two.json 2>/tmp/two.txt &)
+    sleep 2
+    planarian split -to "$other" -json >/tmp/two-split.json || exit 1
+    there=$(on shop-s2)
+    sleep 2
+    id=$(vx machine list 2>/dev/null | awk '$2 == "shop-s2" { print $1 }')
+    vx machine move "$id" --to "$home" --wait
+    back=$(on shop-s2)
+    while pgrep -f "planarian judge" >/dev/null; do sleep 0.1; done
+    planarian status
+    verdict=$(jq -c '{requests, unknown, errors, faults: (.faults | length), longest_ms: (.longestMicros / 1000 | floor)}' /tmp/two.json)
+    ok=no
+    [ "$there" = "$other" ] && [ "$back" = "$home" ] && jq -e '.errors == 0 and (.faults | length) == 0' /tmp/two.json >/dev/null && ok=yes && good=$((good + 1))
+    echo "round $round: s1 on $home, s2 made on $there and moved to $back  $verdict  $ok"
+done
+planarian down >/dev/null 2>&1
+echo "$good of $rounds rounds right"
+[ "$good" = "$rounds" ]

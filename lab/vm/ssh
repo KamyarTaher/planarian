@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs a command in the lab's VM, or in the second one with NODE=b.
+lab=${LAB:-$HOME/scratch/planarian-lab}
+port=4710
+[ "${NODE:-}" = b ] && port=4713
+exec ssh -i "$lab/share/key" -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o ConnectTimeout=2 -o LogLevel=ERROR root@127.0.0.1 "$@"

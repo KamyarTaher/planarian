@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>planarian</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --card: #fff; --ink: #191919; --ink2: #666; --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,.1);
+    --s0: #257de0; --s1: #f47230; --s2: #00b894; --s3: #f2a600; --s4: #ee7fac; --s5: #008a17; --s6: #6a4ce2; --s7: #ec4647; --other: #8a8a8a;
+    --good: #0aac23; --bad: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme=light]) {
+    color-scheme: dark;
+    --page: #0b0b0b; --card: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,.1);
+    --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23; --s6: #9887ef; --s7: #eb6263; --other: #7a7a7a;
+  } }
+  :root[data-theme=dark] {
+    color-scheme: dark;
+    --page: #0b0b0b; --card: #191919; --ink: #efefef; --ink2: #9c9c9c; --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,.1);
+    --s0: #338ced; --s1: #e76624; --s2: #00a888; --s3: #d28e05; --s4: #e24d8b; --s5: #0aac23; --s6: #9887ef; --s7: #eb6263; --other: #7a7a7a;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--page); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { display: grid; grid-template-columns: minmax(380px, 5fr) 8fr; gap: 16px; padding: 20px; max-width: 1900px; margin: auto; min-height: 100vh; grid-template-rows: auto 1fr; }
+  header { grid-column: 1 / -1; display: flex; gap: 16px 28px; align-items: center; flex-wrap: wrap; }
+  h1 { font-size: 22px; font-weight: 600; }
+  h2 { font-size: 16px; font-weight: 600; }
+  .sub { color: var(--ink2); font-size: 14px; }
+  header .judge { margin-left: auto; display: flex; gap: 8px; align-items: center; font-size: 16px; }
+  .judge svg { flex: none; }
+  .card { background: var(--card); border: 1px solid var(--ring); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+  .left, .right { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  button { font: inherit; font-weight: 600; color: var(--card); background: var(--ink); border: 0; border-radius: 8px; padding: 9px 16px; cursor: pointer; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--s0); outline-offset: 2px; }
+  #ring { width: 100%; max-width: 520px; display: block; margin: 4px auto 0; }
+  #ring text { fill: var(--ink); }
+  #ring .name { font-size: 15px; font-weight: 600; }
+  #ring .count { font-size: 12px; fill: var(--ink2); }
+  #ring .hero { font-size: 52px; font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; color: var(--ink2); }
+  .legend i { display: inline-block; width: 16px; height: 0; border-top: 3px solid; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .chart { position: relative; }
+  canvas { display: block; width: 100%; height: 240px; }
+  .tip { position: absolute; pointer-events: none; background: var(--card); border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; white-space: nowrap; z-index: 2; }
+  .tip b { font-size: 14px; }
+  .tip i { display: inline-block; width: 12px; border-top: 3px solid; margin-right: 6px; vertical-align: middle; }
+  ol { list-style: none; padding: 0; font-size: 14px; height: 168px; overflow-y: auto; display: flex; flex-direction: column; }
+  ol li { display: flex; gap: 10px; padding: 3px 0; }
+  ol time { color: var(--ink2); font-variant-numeric: tabular-nums; flex: none; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; font-weight: 400; color: var(--ink2); }
+  th, td { padding: 5px 10px 5px 0; border-bottom: 1px solid var(--grid); }
+  .n { text-align: right; font-variant-numeric: tabular-nums; }
+  td i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } header .judge { margin-left: 0; } }
+</style>
+<main>
+  <header>
+    <div><h1>planarian</h1><div class="sub">A Valkey cluster whose shards split in two while they serve</div></div>
+    <button id="split" type="button">Split the busiest shard</button>
+    <div class="judge" role="status"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" id="light" fill="var(--axis)"/><path id="sign" d="" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="verdict">The judge has seen nothing yet</span></div>
+  </header>
+  <div class="left">
+    <section class="card"><h2>Who has which of the 16,384 slots</h2><svg id="ring" viewBox="-260 -230 520 460" role="img" aria-label="The slots by shard"></svg></section>
+    <section class="card"><h2>Shards</h2><table><thead><tr><th>Shard</th><th>Address</th><th class="n">Slots</th><th class="n">Requests/s</th><th class="n">Keys</th><th class="n">Memory</th></tr></thead><tbody id="rows"></tbody></table></section>
+  </div>
+  <div class="right">
+    <section class="card"><h2>Requests a second</h2><div class="legend" id="legend"></div><div class="chart"><canvas id="rates" aria-label="Requests a second by shard, the last 30 seconds"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>Longest wait of any client in each tenth of a second</h2><div class="sub">milliseconds, as the clients measure it</div><div class="chart"><canvas id="waits" aria-label="Longest wait, the last 30 seconds"></canvas><div class="tip"></div></div></section>
+    <section class="card"><h2>What happens</h2><ol id="news" aria-live="polite"></ol></section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id), css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const SPAN = 30000, still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const order = [];                       // shards by first sight: a color stays with its shard
+const colorOf = name => { let at = order.indexOf(name); if (at < 0) at = order.push(name) - 1; return at < 8 ? `--s${at}` : '--other'; };
+const rates = new Map(), waits = [], marks = [];
+let shards = [], skew = 0;
+
+// ---- the ring
+const drawn = new Map();                // name -> {a, b, out} as drawn now
+const point = (r, angle) => [r * Math.sin(angle), -r * Math.cos(angle)];
+function arc(r0, r1, a, b) {
+  const large = b - a > Math.PI ? 1 : 0, p = (r, x) => point(r, x).map(n => n.toFixed(2)).join(' ');
+  if (b - a > 2 * Math.PI - 1e-3) return `M${p(r1, 0)}A${r1} ${r1} 0 1 1 ${p(r1, Math.PI)}A${r1} ${r1} 0 1 1 ${p(r1, 0)}ZM${p(r0, 0)}A${r0} ${r0} 0 1 0 ${p(r0, Math.PI)}A${r0} ${r0} 0 1 0 ${p(r0, 0)}Z`;
+  return `M${p(r1, a)}A${r1} ${r1} 0 ${large} 1 ${p(r1, b)}L${p(r0, b)}A${r0} ${r0} 0 ${large} 0 ${p(r0, a)}Z`;
+}
+function ring() {
+  const svg = $('ring'), out = [];
+  let moving = false;
+  for (const s of shards) for (const [i, span] of (s.spans || []).entries()) {
+    const key = s.name + i, a = span[0] / 16384 * 2 * Math.PI, b = (span[1] + 1) / 16384 * 2 * Math.PI;
+    const now = drawn.get(key) || { a, b, out: 34 };
+    const near = (x, y) => Math.abs(x - y) < .002 ? y : (moving = true, x + (y - x) * (still ? 1 : .16));
+    now.a = near(now.a, a); now.b = near(now.b, b); now.out = Math.abs(now.out) < .3 ? 0 : (moving = true, now.out * (still ? 0 : .9));
+    drawn.set(key, now); out.push({ s, now, big: i === 0 });
+  }
+  for (const key of drawn.keys()) if (!out.some(o => drawn.get(key) === o.now)) drawn.delete(key);
+  svg.replaceChildren();
+  const add = (tag, attrs, text) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text !== undefined) e.textContent = text; svg.append(e); return e; };
+  for (const { s, now, big } of out) {
+    const middle = (now.a + now.b) / 2, [dx, dy] = point(now.out, middle), whole = now.b - now.a > 6.28, gap = whole ? 0 : .012;
+    const e = add('path', { d: arc(118, 170, now.a + gap, now.b - gap), fill: `var(${colorOf(s.name)})`, transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`, 'fill-rule': 'evenodd' });
+    const t = document.createElementNS('http://www.w3.org/2000/svg', 'title'); t.textContent = `${s.name}: ${s.slots.toLocaleString('en')} slots`; e.append(t);
+    if (!big) continue;
+    const [x, y] = point(184 + now.out, middle), side = Math.abs(x) < 24 ? 'middle' : x > 0 ? 'start' : 'end', ty = y + (y > 0 ? 14 : -6);
+    add('text', { x: x.toFixed(1), y: ty.toFixed(1), 'text-anchor': side, class: 'name' }, s.name);
+    add('text', { x: x.toFixed(1), y: (ty + 16).toFixed(1), 'text-anchor': side, class: 'count' }, s.slots.toLocaleString('en'));
+  }
+  const n = shards.filter(s => s.slots).length;
+  add('text', { x: 0, y: 10, 'text-anchor': 'middle', class: 'hero' }, n);
+  add('text', { x: 0, y: 36, 'text-anchor': 'middle', class: 'count' }, n === 1 ? 'shard' : 'shards');
+  if (moving) requestAnimationFrame(ring);
+}
+
+// ---- the lines
+const nice = most => { const p = 10 ** Math.floor(Math.log10(Math.max(most, 1))); return [1, 2, 2.5, 5, 10].map(m => m * p).find(v => v >= most) || most; };
+const short = (n, top) => top >= 10000 ? (n / 1000).toLocaleString('en', { maximumFractionDigits: 1 }) + (n ? 'K' : '') : Math.round(n).toLocaleString('en');
+function plot(canvas, series, unit, floor) {
+  const dpr = devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight, c = canvas.getContext('2d');
+  if (canvas.width !== w * dpr) { canvas.width = w * dpr; canvas.height = h * dpr; }
+  c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+  const now = Date.now() + skew - 400, L = 52, R = 56, T = 22, B = 24, x = t => L + (t - now + SPAN) / SPAN * (w - L - R);
+  let most = floor; for (const s of series) for (const p of s.points) if (p[0] > now - SPAN) most = Math.max(most, p[1]);
+  const top = nice(most * 1.05), y = v => h - B - v / top * (h - T - B);
+  c.font = '12px system-ui, sans-serif'; c.textBaseline = 'middle'; c.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = top * i / 4; c.strokeStyle = css(i ? '--grid' : '--axis'); c.beginPath(); c.moveTo(L, Math.round(y(v)) + .5); c.lineTo(w - R, Math.round(y(v)) + .5); c.stroke();
+    c.fillStyle = css('--ink2'); c.textAlign = 'right'; c.fillText(short(v, top), L - 8, y(v));
+  }
+  c.textAlign = 'center'; for (const s of [30, 20, 10, 0]) c.fillText(s ? `${s} s ago` : 'now', x(now - s * 1000), h - 9);
+  c.save(); c.beginPath(); c.rect(L, 0, w - L - R + 6, h); c.clip();
+  let last = -1e9;
+  for (const m of marks) {
+    const at = x(m.at); if (at < L) continue;
+    c.strokeStyle = css('--ink2'); c.lineWidth = 1.5; c.setLineDash([6, 4]); c.beginPath(); c.moveTo(at, T - 4); c.lineTo(at, h - B); c.stroke(); c.setLineDash([]);
+    c.fillStyle = css('--ink'); c.textAlign = 'left'; if (at - last > 120) c.fillText(m.what, at + 5, 9); last = at;
+  }
+  c.lineWidth = 2; c.lineJoin = c.lineCap = 'round';
+  for (const s of series) {
+    c.strokeStyle = css(s.color); c.beginPath(); let open = false;
+    for (const p of s.points) { if (p[0] < now - SPAN - 500) continue; open ? c.lineTo(x(p[0]), y(p[1])) : c.moveTo(x(p[0]), y(p[1])); open = true; }
+    c.stroke();
+    if (s.wash) { const seen = s.points.filter(p => p[0] >= now - SPAN - 500); if (seen.length) { c.lineTo(x(seen.at(-1)[0]), y(0)); c.lineTo(x(seen[0][0]), y(0)); c.globalAlpha = .1; c.fillStyle = css(s.color); c.fill(); c.globalAlpha = 1; } }
+  }
+  c.restore();
+  // Names at the ends, where they do not run into one another.
+  const ends = series.filter(s => s.name && s.points.length).map(s => ({ s, y: y(s.points.at(-1)[1]) })).sort((a, b) => a.y - b.y);
+  ends.forEach((e, i) => {
+    const px = Math.min(x(e.s.points.at(-1)[0]), w - R + 4);
+    c.fillStyle = css('--card'); c.beginPath(); c.arc(px, e.y, 6, 0, 7); c.fill(); c.fillStyle = css(e.s.color); c.beginPath(); c.arc(px, e.y, 4, 0, 7); c.fill();
+    if ((i && e.y - ends[i - 1].y < 14) || (ends[i + 1] && ends[i + 1].y - e.y < 14)) return;
+    c.fillStyle = css('--ink'); c.textAlign = 'left'; c.fillText(e.s.name, px + 10, e.y);
+  });
+  canvas.view = { now, L, R, T, B, w, h, top, series, unit };
+}
+function hover(canvas) {
+  const tip = canvas.parentNode.querySelector('.tip');
+  canvas.addEventListener('pointerleave', () => { tip.style.display = 'none'; canvas.at = null; });
+  canvas.addEventListener('pointermove', e => { canvas.at = e.offsetX; show(); });
+  function show() {
+    const v = canvas.view; if (!v || canvas.at == null) return;
+    const t = v.now - SPAN + (canvas.at - v.L) / (v.w - v.L - v.R) * SPAN;
+    tip.replaceChildren();
+    const head = document.createElement('div'); head.className = 'sub'; head.textContent = `${Math.max(0, (v.now - t) / 1000).toFixed(1)} s ago`; tip.append(head);
+    for (const s of v.series) {
+      let best = null; for (const p of s.points) if (!best || Math.abs(p[0] - t) < Math.abs(best[0] - t)) best = p;
+      if (!best || Math.abs(best[0] - t) > 600) continue;
+      const row = document.createElement('div'), key = document.createElement('i'), value = document.createElement('b');
+      key.style.borderColor = css(s.color); value.textContent = (v.unit === 'ms' ? best[1].toFixed(1) : Math.round(best[1]).toLocaleString('en')) + ' '; row.append(key, value, s.name || v.unit); tip.append(row);
+    }
+    tip.style.display = 'block'; tip.style.top = '10px'; tip.style.left = Math.min(canvas.at + 14, v.w - tip.offsetWidth - 4) + 'px';
+  }
+  canvas.show = show;
+}
+hover($('rates')); hover($('waits'));
+function frame() {
+  plot($('rates'), [...rates].map(([name, points]) => ({ name, points, color: colorOf(name) })), 'requests a second', 100);
+  plot($('waits'), [{ points: waits, color: '--s0', wash: true }], 'ms', 10);
+  $('rates').show(); $('waits').show();
+}
+setInterval(() => requestAnimationFrame(frame), 100);
+
+// ---- what comes in
+const stream = new EventSource('events');
+stream.onmessage = message => {
+  const v = JSON.parse(message.data); skew = v.at - Date.now();
+  shards = v.shards || [];
+  const live = new Set();
+  for (const s of shards) {
+    colorOf(s.name); if (!s.slots) continue; live.add(s.name);
+    const points = rates.get(s.name) || rates.set(s.name, []).get(s.name);
+    const before = points.at(-1); points.push([v.at, before ? before[1] * .5 + s.rate * .5 : s.rate]);
+    while (points.length && points[0][0] < v.at - SPAN - 2000) points.shift();
+  }
+  for (const [name, points] of rates) if (!live.has(name) && points.at(-1)[0] < v.at - SPAN) rates.delete(name);
+  (v.waits || []).forEach((ms, i) => waits.push([v.at - (v.waits.length - 1 - i) * v.stepMillis, ms]));
+  while (waits.length && waits[0][0] < v.at - SPAN - 2000) waits.shift();
+  for (const n of v.news || []) {
+    if (n.mark) marks.push(n);
+    const li = document.createElement('li'), t = document.createElement('time'); t.textContent = new Date(n.at).toISOString().slice(11, 22); li.append(t, n.what); $('news').prepend(li);
+  }
+  while (marks.length && marks[0].at < v.at - SPAN - 2000) marks.shift();
+  $('legend').replaceChildren(...[...rates.keys()].map(name => { const e = document.createElement('span'), i = document.createElement('i'); i.style.borderColor = `var(${colorOf(name)})`; e.append(i, name); return e; }));
+  $('rows').replaceChildren(...shards.map(s => {
+    const tr = document.createElement('tr');
+    const cells = [s.name, s.address, s.slots ? s.slots.toLocaleString('en') : s.role, s.slots ? Math.round(s.rate).toLocaleString('en') : '', s.keys.toLocaleString('en'), `${Math.round(s.memory / 1048576)} MiB`];
+    cells.forEach((text, i) => { const td = document.createElement('td'); if (i > 1) td.className = 'n'; if (!i) { const k = document.createElement('i'); k.style.background = `var(${colorOf(s.name)})`; td.append(k); } td.append(text); tr.append(td); });
+    return tr;
+  }));
+  if (v.judged) {
+    $('light').setAttribute('fill', v.faults ? 'var(--bad)' : 'var(--good)');
+    $('sign').setAttribute('d', v.faults ? 'M7.5 7.5l7 7M14.5 7.5l-7 7' : 'M6.5 11.5l3 3 6-7');
+    $('verdict').textContent = `${v.requests.toLocaleString('en')} answers judged, ${v.faults ? v.faults + ' keys with an answer that cannot be true' : 'every one fits'}`;
+  }
+  $('split').disabled = v.busy;
+  ring();
+};
+$('split').addEventListener('click', () => { $('split').disabled = true; fetch('split', { method: 'POST', headers: { 'X-Planarian': 'page' } }); });
+</script>
+</html>

@@ -1,0 +1,20 @@
+#!/bin/bash
+# Runs inside the lab's VM: programs that use the cluster through four common
+# client libraries, two of Go's and two of Python's, while it is split twice.
+#   lab/libraries SECONDS [SPLITS]
+. /lab/env
+seconds=${1:-10} splits=${2:-2}
+planarian down >/dev/null 2>&1
+planarian up -cpus 2 -memory 512 >/dev/null 2>&1 || exit 1
+planarian fill -keys 50000 -value 100 >/dev/null
+at=$(planarian status -json | jq -r '.[0].machine | .Address // .address')
+"${CLIENTS:-/lab/bin/lab-clients}" "$at:6379" "$seconds" & one=$!
+PYTHONPATH=/lab/wheels/valkey python3 /lab/clients.py valkey "$at" "$seconds" & two=$!
+PYTHONPATH=/lab/wheels/redis python3 /lab/clients.py redis "$at" "$seconds" & three=$!
+sleep 3
+for _ in $(seq "$splits"); do planarian split -json 2>/dev/null | jq -c '{took_ms: (.totalMicros / 1000 | floor), cut}' | cut -c1-400 || exit 1; sleep 1; done
+bad=0
+for one in $one $two $three; do wait "$one" || bad=1; done
+planarian status
+[ "$bad" = 0 ] && echo "every library got what it had written"
+exit $bad

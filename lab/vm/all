@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# From nothing to a running Virtax with planarian's agent in the lab's VM, or in
+# two of them with NODES=2.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+lab=${LAB:-$HOME/scratch/planarian-lab}
+"$here/up"
+"$here/ssh" 'bash /lab/install >/lab/install.log 2>&1' || { tail -5 "$lab/share/install.log" >&2; exit 1; }
+"$here/ssh" 'bash /lab/deploy'

@@ -1,0 +1,19 @@
+#!/bin/bash
+# Runs inside the lab's VM: planarian's split under the same clients as
+# lab/native, as one line of JSON.
+#   lab/ours KEYS VALUE CLIENTS RATE MEMORY
+. /lab/env
+. /lab/common
+keys=$1 value=$2 clients=$3 rate=$4 memory=$5
+planarian down >/dev/null 2>&1
+planarian up -cpus 2 -memory "$memory" >/dev/null 2>&1 || exit 1
+planarian fill -keys "$keys" -value "$value" >&2 || exit 1
+sleep 1
+(planarian judge -clients "$clients" -rate "$rate" -keys 600 -time "${JUDGE:-9s}" -json -course >/tmp/ours.json 2>&1 &)
+sleep 2
+stolen_before=$(stolen)
+planarian split -json >/tmp/split.json 2>/tmp/split.txt || { cat /tmp/split.txt >&2; exit 1; }
+while pgrep -f "planarian judge" >/dev/null; do sleep 0.2; done
+read_run planarian "$keys" "$value" /tmp/ours.json "$(jq '.startUnixMicros / 1000 | floor' /tmp/split.json)" "$(jq '.totalMicros / 1000 | floor' /tmp/split.json)" \
+    "$(jq -c '{memory_mib: (.memoryBytes / 1048576 | floor), closed_ms: (.cut.closedMicros / 1000), cut: (.cut | {drainedMicros, reachedMicros, promotedMicros, writtenMicros}), steps_ms: [.steps[].micros / 1000 | floor]}' /tmp/split.json)"
+planarian down >/dev/null 2>&1

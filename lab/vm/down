@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Ends the lab's VMs. They kept nothing on the computer's disk but their logs.
+here=$(cd "$(dirname "$0")" && pwd)
+for node in b ''; do NODE=$node "$here/ssh" 'systemctl poweroff -ff' 2>/dev/null; done
+for _ in $(seq 20); do "$here/ssh" true 2>/dev/null || exit 0; sleep 0.5; done

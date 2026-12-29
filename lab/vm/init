@@ -1,0 +1,25 @@
+#!/bin/busybox sh
+# First program of the lab's VM. It builds a root in memory: /usr is the host's
+# own, read only, under an overlay; /etc is the small tree lab/vm/build made.
+# Nothing the VM writes reaches the host, but what it puts in /lab.
+bb=/bin/busybox
+$bb mkdir -p /proc /sys /dev /host /lab /new
+$bb mount -t proc proc /proc
+$bb mount -t sysfs sys /sys
+$bb mount -t devtmpfs dev /dev
+for module in overlay virtiofs; do $bb insmod /modules/$module.ko || $bb echo "no $module"; done
+$bb mount -t virtiofs -o ro usr /host || exec $bb sh
+$bb mount -t virtiofs lab /lab || exec $bb sh
+$bb mount -t tmpfs -o size=2500m,mode=755 root /new
+cd /new
+$bb mkdir -p usr etc var root home run tmp proc sys dev lab .over/up .over/work
+$bb chmod 1777 tmp
+$bb chmod 700 root
+$bb mount -t overlay overlay -o lowerdir=/host,upperdir=/new/.over/up,workdir=/new/.over/work /new/usr
+for name in bin sbin lib lib64; do [ -e usr/$name ] && $bb ln -s usr/$name $name; done
+$bb tar -xpf /lab/root.tar -C /new
+$bb head -c 16 /dev/urandom | $bb od -An -tx1 | $bb tr -d ' \n' >/new/etc/machine-id
+$bb mount --move /lab /new/lab
+$bb umount /host 2>/dev/null
+for name in proc sys dev; do $bb mount --move /$name /new/$name; done
+exec $bb switch_root /new /usr/lib/systemd/systemd

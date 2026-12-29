@@ -1,0 +1,6 @@
+{"who":"without the agent","per_second":30917,"p50_us":2524,"p99_us":3250,"faults":0}
+{"who":"behind the agent","per_second":31709,"p50_us":1804,"p99_us":6272,"faults":0}
+{"who":"without the agent","per_second":29133,"p50_us":2580,"p99_us":3405,"faults":0}
+{"who":"behind the agent","per_second":30125,"p50_us":1936,"p99_us":6499,"faults":0}
+{"who":"without the agent","per_second":28998,"p50_us":2576,"p99_us":3398,"faults":0}
+{"who":"behind the agent","per_second":29947,"p50_us":1982,"p99_us":6468,"faults":0}

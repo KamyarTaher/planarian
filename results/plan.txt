@@ -1,0 +1,39 @@
+# planarian plan -target 100ms, twice within six minutes. First while the host was quiet:
+
+s1 is listened to for 4s
+a point of s1 is taken; it goes on as before
+round 1: leave it as it is             16449 requests a second at most; at 1.5 times today's pace p99 11.72 ms
+round 1: give it a processor more      24781 requests a second at most; at 1.5 times today's pace p99 14.20 ms
+round 1: split it                      32174 requests a second at most; at 1.5 times today's pace p99 7.03 ms
+round 2: split it                      33281 requests a second at most; at 1.5 times today's pace p99 4.10 ms
+round 2: give it a processor more      24947 requests a second at most; at 1.5 times today's pace p99 12.10 ms
+round 2: leave it as it is             16737 requests a second at most; at 1.5 times today's pace p99 29.26 ms
+
+s1 now has 6509 requests a second; the question is 1.5 times that, with p99 under 100.0 ms.
+
+CHOICE                       PROCESSORS     AT MOST /s        P99  BEARS IT
+leave it as it is                     1          16449   29.26 ms  yes
+give it a processor more              2          24781   14.20 ms  yes
+split it                              2          32174    7.03 ms  yes
+
+Do this: leave it as it is. It is the least that keeps all but a hundredth of the requests under 100.0 ms.
+
+# Then while the host did other work (load average 5 to 7 on 16 threads):
+
+s1 is listened to for 4s
+a point of s1 is taken; it goes on as before
+round 1: leave it as it is             14570 requests a second at most; at 1.5 times today's pace p99 82.50 ms
+round 1: give it a processor more      19464 requests a second at most; at 1.5 times today's pace p99 27.91 ms
+round 1: split it                      29435 requests a second at most; at 1.5 times today's pace p99 85.38 ms
+round 2: split it                      22366 requests a second at most; at 1.5 times today's pace p99 147.11 ms
+round 2: give it a processor more      10171 requests a second at most; at 1.5 times today's pace p99 300.02 ms
+round 2: leave it as it is             16336 requests a second at most; at 1.5 times today's pace p99 50.70 ms
+
+s1 now has 6594 requests a second; the question is 1.5 times that, with p99 under 100.0 ms.
+
+CHOICE                       PROCESSORS     AT MOST /s        P99  BEARS IT
+leave it as it is                     1          14570   82.50 ms  yes
+give it a processor more              2          10171  300.02 ms  no
+split it                              2          22366  147.11 ms  no
+
+No advice: the rounds do not agree: "give it a processor more" did between 10171 and 19464 requests a second.

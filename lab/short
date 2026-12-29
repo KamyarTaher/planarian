@@ -1,0 +1,20 @@
+#!/bin/bash
+# Runs inside the lab's VM: a split for which the host has too little memory.
+# It has to say so at once, and to leave nothing behind but the shard.
+#   lab/short
+. /lab/env
+planarian down >/dev/null 2>&1
+sleep 2
+free=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo)
+size=$((free * 9 / 10 / 64 * 64))
+echo "the host has $free MiB, the shard gets $size MiB"
+planarian up -cpus 2 -memory "$size" >/dev/null 2>&1 || { echo "no shard"; exit 1; }
+planarian fill -keys 100000 -value 200
+(planarian judge -clients 16 -rate 150 -keys 300 -time 6s -json >/tmp/short.json 2>/dev/null &)
+sleep 1
+from=$(date +%s%3N)
+planarian split; echo "split ended with $? after $(($(date +%s%3N) - from)) ms"
+while pgrep -f "planarian judge" >/dev/null; do sleep 0.1; done
+jq -c '{requests, unknown, errors, faults: (.faults | length), longest_ms: (.longestMicros / 1000 | floor)}' /tmp/short.json
+planarian status
+echo "machines $(vx machine list 2>/dev/null | grep -c '^mch_'), points $(vx point list 2>/dev/null | grep -c '^pnt_'), disks $(vx disk list 2>/dev/null | grep -c '^dsk_')"

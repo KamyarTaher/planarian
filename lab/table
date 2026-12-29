@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Makes the README's table out of the lines that lab/bench wrote: the median of
+# the quiet runs, with the least and the most in brackets.
+#   lab/table results/bench.jsonl
+set -euo pipefail
+jq -rs '
+def median: sort | if length % 2 == 1 then .[length / 2 | floor] else (.[length / 2 - 1] + .[length / 2]) / 2 end;
+def places(n): . * pow(10; n) | round / pow(10; n) | tostring;
+def range(f; unit): map(f) | (median | unit) as $m | (min | unit) as $a | (max | unit) as $b | if length == 1 then $m else "\($m) (\($a) to \($b))" end;
+def thousands: tostring | [match(".{1,3}(?=(.{3})*$)"; "g").string] | join(",");
+map(select(.stolen_percent <= 1)) as $quiet
+| "| Keys | | Done after, s | Longest wait, ms | p50, ms | p99, ms |",
+  "| ---: | --- | ---: | ---: | ---: | ---: |",
+  ($quiet | group_by(.keys)[] | group_by(.way)[]
+   | "| \(.[0].keys | thousands) | \({"planarian": "**planarian**", "valkey atomic": "Valkey, atomic slot migration", "valkey keys": "Valkey, key by key"}[.[0].way]) | \(range(.took_ms / 1000; places(2))) | \(range(.during_ms; places(0))) | \(map(.p50_us) | median / 1000 | places(2)) | \(map(.p99_us) | median / 1000 | places(1)) |"),
+  "",
+  "Left out: \(length - ($quiet | length)) of \(length) runs, in which the host took more than 1% of the processors away. Faults in all of them: \(map(.faults) | add)."
+' "$1"

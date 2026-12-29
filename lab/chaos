@@ -1,0 +1,93 @@
+#!/bin/bash
+# Runs inside the lab's VM: splits a shard under clients that are judged, and
+# each time something goes wrong at a moment that chance picks: the agent of one
+# half ends, or the operator's program, or somebody else captures the shard and
+# starts a machine from it. Afterwards the slots must have one owner each, and
+# every answer must fit.
+#   lab/chaos ROUNDS
+. /lab/env
+rounds=${1:-6} good=0 real=0
+# Ends the agent of a shard as a kill would, and gives its process number: a
+# round in which nothing was killed is no proof of anything.
+agent() { timeout 2 planarian end-agent "$1" 2>/dev/null; }
+# Captures the first shard as anybody may who has a key, starts a machine from
+# that on the shards' own network, and gives the machine's id.
+stray() {
+    local id point disk net
+    id=$(vx machine list 2>/dev/null | awk '$2 == "shop-s1" { print $1 }')
+    net=$(vx network list 2>/dev/null | awk '$2 == "shop" { print $1 }')
+    point=$(vx machine capture "$id" --name stray --json 2>/dev/null | jq -r .id)
+    vx point wait "$point" >/dev/null 2>&1
+    disk=$(vx disk copy "$(vx point get "$point" --json 2>/dev/null | jq -r '.disks[] | select(.name == "boot") | .disk')" --name stray --json 2>/dev/null | jq -r .id)
+    vx machine create "$disk" --point "$point" --name stray --net "eth0=$net" --wait --json 2>/dev/null | jq -r .id
+}
+# What the stray machine says to a client. It may send them to the shard that it
+# is a copy of, and nothing else.
+stray_says() {
+    local at
+    at=$(vx machine get "$1" 2>/dev/null | grep -oE '10\.64\.[0-9]+\.[0-9]+' | head -1)
+    timeout 3 bash -c "exec 3<>/dev/tcp/$at/6379 && printf 'GET x\r\nQUIT\r\n' >&3 && cat <&3" 2>/dev/null | tr -d '\r\n'
+}
+remove_strays() {
+    vx machine list 2>/dev/null | awk '$2 == "stray" { print $1 }' | while read -r m; do
+        vx machine stop "$m" --force --wait >/dev/null 2>&1
+        vx machine remove "$m" --disks boot >/dev/null 2>&1
+    done
+    vx point list 2>/dev/null | awk '$2 == "stray" { print $1 }' | while read -r one; do vx point remove "$one" >/dev/null 2>&1; done
+}
+for round in $(seq "$rounds"); do
+    what=${KILL:-$(shuf -n1 -e parent parent child child operator capture)}
+    wait_ms=$(shuf -n1 -i 0-1600)
+    [ $what = child ] && wait_ms=$(shuf -n1 -i 700-1700)
+    planarian down >/dev/null 2>&1
+    planarian up -for-tests -cpus 2 -memory 384 >/dev/null 2>&1 || { echo "no shard"; exit 1; }
+    planarian fill -keys 20000 -value 100 >/dev/null
+    (planarian judge -clients 16 -rate 150 -keys 300 -time 7s -json >/tmp/chaos.json 2>/tmp/chaos.txt &)
+    sleep 1
+    timeout 20 planarian split -json >/tmp/chaos-split.json 2>/tmp/chaos-split.txt &
+    split=$!
+    sleep "$(awk "BEGIN { print $wait_ms / 1000 }")"
+    victim='' said=''
+    case $what in
+    parent) victim=$(agent s1) ;;
+    child)
+        # The new half is there for less than a second before it takes over.
+        for _ in $(seq 100); do victim=$(agent s2) && break; sleep 0.02; done
+        ;;
+    operator)
+        victim=$(pgrep -f "planarian split" | tail -1)
+        kill -9 $split $victim 2>/dev/null
+        ;;
+    capture)
+        victim=$(stray)
+        said=$(stray_says "$victim" | grep -v '^-MOVED ')
+        ;;
+    esac
+    wait $split 2>/dev/null
+    while pgrep -f "planarian judge" >/dev/null; do sleep 0.1; done
+    for _ in $(seq 60); do
+        planarian status -json >/tmp/chaos-status.json 2>/dev/null
+        jq -e 'all(.[]; (.error // "") == "" and (.status.handing // "") == "" and (.status.role == "shard" or .status.role == "copy"))' /tmp/chaos-status.json >/dev/null 2>&1 && break
+        sleep 0.25
+    done
+    remove_strays
+    planarian mend >/tmp/chaos-mend.txt 2>&1
+    planarian status -json >/tmp/chaos-status.json
+    coverage=$(jq -r '
+        [.[] | select(.status.role == "shard") | .status.owns | split(" ")[] | select(length > 0)
+         | split("-") | map(tonumber) | range(.[0]; (.[1] // .[0]) + 1)]
+        | if sort == [range(16384)] then "16384 slots owned once" else "invalid slot coverage" end
+    ' /tmp/chaos-status.json)
+    shards=$(jq '[.[] | select(.status.role == "shard")] | length' /tmp/chaos-status.json)
+    machines=$(jq length /tmp/chaos-status.json)
+    points=$(vx point list 2>/dev/null | grep -c '^pnt_')
+    verdict=$(jq -c '{requests, unknown, errors, faults: (.faults | length), longest_ms: (.longestMicros / 1000 | floor)}' /tmp/chaos.json)
+    ok=no
+    if [ -n "$victim" ]; then real=$((real + 1)); else ok="does not count: nothing went wrong"; fi
+    [ -n "$victim" ] && [ -z "$said" ] && [ "$coverage" = "16384 slots owned once" ] && [ "$machines" = "$shards" ] && [ "$points" = 0 ] && jq -e '.errors == 0 and (.faults | length) == 0' /tmp/chaos.json >/dev/null && ok=yes && good=$((good + 1))
+    printf '%2d  %-8s %-24s after %4d ms: %d shards, %s, %d left over  %s  %s\n' "$round" $what "$victim" "$wait_ms" "$shards" "$coverage" $((machines - shards + points)) "$verdict" "$ok"
+    [ -n "$said" ] && echo "the stray machine answered: $said"
+    [ "$ok" = no ] && { cat /tmp/chaos-split.txt /tmp/chaos.txt /tmp/chaos-mend.txt; jq -c '.[] | [.machine.name, .status.role, .status.why, .status.owns, .status.handing, .error]' /tmp/chaos-status.json; }
+done
+echo "$good of $real rounds right, and $((rounds - real)) in which nothing went wrong"
+[ $good = $real ] && [ $real -gt 0 ]

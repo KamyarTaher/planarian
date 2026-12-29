@@ -1,0 +1,52 @@
+#!/bin/bash
+# Runs inside the lab's VM. The same move of half the slots done the ways Valkey
+# has for it, between two Virtax machines of the same size, under the same
+# clients: with valkey-cli's resharding, key by key, and with the server's own
+# atomic slot migration.
+#   lab/native keys|atomic KEYS VALUE CLIENTS RATE MEMORY
+. /lab/env
+. /lab/common
+way=$1 keys=$2 value=$3 clients=$4 rate=$5 memory=$6
+image=docker.io/valkey/valkey:9.2.2-alpine
+net=$(vx network create --name native --json | jq -r .id)
+clean() {
+    for m in $a $b; do vx machine stop "$m" --force --wait >/dev/null 2>&1; vx machine remove "$m" --disks boot >/dev/null 2>&1; done
+    vx network remove "$net" >/dev/null 2>&1
+}
+trap clean EXIT
+node() {
+    local disk
+    disk=$(vx disk from-image $image --name "native-$1" --json | jq -r .id)
+    vx disk wait "$disk" >/dev/null 2>&1
+    vx machine create "$disk" --name "native-$1" --cpus 2 --memory "${memory}M" --net "eth0=$net" --wait --json --command valkey-server -- \
+        --protected-mode no --cluster-enabled yes --save "" --appendonly yes --appendfsync everysec --repl-backlog-size 64mb \
+        --repl-diskless-sync-delay 0 --cluster-node-timeout 5000 2>/dev/null | jq -r .id
+}
+a=$(node a) b=$(node b)
+address() { vx machine get "$1" | awk '$1 == "eth0" { print $4 } $2 == "eth0" { print $5 }' | head -1; }
+A=$(address "$a") B=$(address "$b")
+cli() { vx machine exec "$1" --no-terminal -- valkey-cli "${@:2}" </dev/null; }
+until cli "$a" ping 2>/dev/null | grep -q PONG && cli "$b" ping 2>/dev/null | grep -q PONG; do sleep 0.1; done
+cli "$a" cluster addslotsrange 0 16383 >/dev/null
+cli "$a" cluster meet "$B" 6379 >/dev/null
+for m in $a $b; do until cli "$m" cluster info | grep -q cluster_state:ok; do sleep 0.1; done; done
+idB=$(cli "$b" cluster myid | tr -d '\r\n') idA=$(cli "$a" cluster myid | tr -d '\r\n')
+planarian fill -at "$A:6379" -keys "$keys" -value "$value" >&2 || exit 1
+sleep 1
+(planarian judge -at "$A:6379" -clients "$clients" -rate "$rate" -keys 600 -time "${JUDGE:-20s}" -json -course >/tmp/native.json 2>&1 &)
+sleep 2
+stolen_before=$(stolen)
+from=$(date +%s%3N)
+if [ "$way" = keys ]; then
+    timeout "${LIMIT:-60}" vx machine exec "$a" --no-terminal -- valkey-cli --cluster reshard 127.0.0.1:6379 --cluster-from "$idA" --cluster-to "$idB" \
+        --cluster-slots 8192 --cluster-yes </dev/null >/tmp/reshard.txt 2>&1 || echo "not done in ${LIMIT:-60} s" >&2
+else
+    cli "$a" cluster migrateslots slotsrange 8192 16383 node "$idB" >&2
+    until cli "$a" cluster getslotmigrations | tr -d '\r' | grep -A1 '^state$' | tail -1 | grep -qE 'success|failed|cancelled'; do sleep 0.02; done
+    cli "$a" cluster getslotmigrations | tr -d '\r' | grep -A1 -E '^(state|message)$' | tr '\n' ' ' >&2
+fi
+took=$(($(date +%s%3N) - from))
+size=$(cli "$b" dbsize | tr -d '\r\n')
+while pgrep -f "planarian judge" >/dev/null; do sleep 0.2; done
+jq -e . /tmp/native.json >/dev/null 2>&1 || cp /tmp/native.json "/lab/failed-$way-$keys-$(date +%s).txt"
+read_run "valkey $way" "$keys" "$value" /tmp/native.json "$from" "$took" "{\"keys_there\": ${size:-0}}"

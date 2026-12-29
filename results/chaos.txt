@@ -1,0 +1,31 @@
+ 1  parent   70                       after  169 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17427,"unknown":22,"errors":0,"faults":0,"longest_ms":1175}  yes
+ 2  child    70                       after 1069 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17591,"unknown":0,"errors":0,"faults":0,"longest_ms":338}  yes
+ 3  child    70                       after 1146 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17313,"unknown":11,"errors":0,"faults":0,"longest_ms":1105}  yes
+ 4  capture  mch_a02d30d82626f8285f55 after 1301 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17251,"unknown":0,"errors":0,"faults":0,"longest_ms":135}  yes
+ 5  parent   70                       after  270 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17302,"unknown":15,"errors":0,"faults":0,"longest_ms":1150}  yes
+ 6  child    70                       after 1384 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17365,"unknown":10,"errors":0,"faults":0,"longest_ms":1100}  yes
+ 7  parent   70                       after  599 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17306,"unknown":16,"errors":0,"faults":0,"longest_ms":1142}  yes
+ 8  parent   70                       after  910 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17568,"unknown":15,"errors":0,"faults":0,"longest_ms":1173}  yes
+ 9  capture  mch_effd917f5d8cf4618a87 after  535 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17304,"unknown":0,"errors":0,"faults":0,"longest_ms":148}  yes
+10  operator                          after 1389 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17494,"unknown":0,"errors":0,"faults":0,"longest_ms":171}  does not count: nothing went wrong
+11  child    70                       after 1439 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17321,"unknown":10,"errors":0,"faults":0,"longest_ms":1114}  yes
+12  child    69                       after  783 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17129,"unknown":0,"errors":0,"faults":0,"longest_ms":127}  yes
+13  capture  mch_dcb41befad854ca0f094 after 1558 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17446,"unknown":0,"errors":0,"faults":0,"longest_ms":98}  yes
+14  capture  mch_2d7c9130a5dcaac3cec4 after  538 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17409,"unknown":0,"errors":0,"faults":0,"longest_ms":134}  yes
+15  parent   70                       after  373 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17423,"unknown":20,"errors":0,"faults":0,"longest_ms":1169}  yes
+16  parent   70                       after 1195 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17326,"unknown":13,"errors":0,"faults":0,"longest_ms":1192}  yes
+17  child    71                       after  803 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17492,"unknown":0,"errors":0,"faults":0,"longest_ms":120}  yes
+18  operator 63671                    after  643 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17515,"unknown":0,"errors":0,"faults":0,"longest_ms":120}  yes
+19  parent   70                       after   76 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17533,"unknown":15,"errors":0,"faults":0,"longest_ms":1179}  yes
+20  parent   69                       after  135 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17257,"unknown":21,"errors":0,"faults":0,"longest_ms":1180}  yes
+21  parent   70                       after 1242 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17318,"unknown":12,"errors":0,"faults":0,"longest_ms":1122}  yes
+22  child    70                       after 1392 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17471,"unknown":9,"errors":0,"faults":0,"longest_ms":1087}  yes
+23  capture  mch_e5caee90c4726e45e102 after  171 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17238,"unknown":0,"errors":0,"faults":0,"longest_ms":120}  yes
+24  capture  mch_d4ba5f0a2d9fb319dc0e after  660 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17057,"unknown":0,"errors":0,"faults":0,"longest_ms":130}  yes
+25  child    70                       after 1579 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17492,"unknown":14,"errors":0,"faults":0,"longest_ms":1116}  yes
+26  child    70                       after  780 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17364,"unknown":0,"errors":0,"faults":0,"longest_ms":118}  yes
+27  operator 68048                    after  431 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17510,"unknown":0,"errors":0,"faults":0,"longest_ms":125}  yes
+28  parent   70                       after 1492 ms: 2 shards, 16384 slots owned once, 0 left over  {"requests":17457,"unknown":9,"errors":0,"faults":0,"longest_ms":1166}  yes
+29  parent   70                       after  308 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17390,"unknown":13,"errors":0,"faults":0,"longest_ms":1203}  yes
+30  operator 69906                    after  494 ms: 1 shards, 16384 slots owned once, 0 left over  {"requests":17131,"unknown":0,"errors":0,"faults":0,"longest_ms":119}  yes
+29 of 29 rounds right, and 1 in which nothing went wrong

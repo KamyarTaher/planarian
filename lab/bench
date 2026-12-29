@@ -1,0 +1,31 @@
+#!/bin/bash
+# Runs inside the lab's VM: the whole comparison, one line of JSON a run. The
+# ways take turns, so that what the host does meanwhile falls on all of them. A
+# run in which the host took more than a hundredth of the processors' time away
+# is written down like the others and made again; lab/table leaves it out.
+#   lab/bench RUNS
+out=${OUT:-/lab/results.jsonl}
+export COURSES=${COURSES:-/lab/courses}
+runs=${1:-3}
+touch "$out"
+quiet() { jq -s --arg way "$1" --argjson keys "$2" 'map(select(.way == $way and .keys == $keys and .stolen_percent <= 1)) | length' "$out"; }
+for round in $(seq $((runs * 3))); do
+    for size in "50000 384" "200000 512" "800000 768"; do
+        set -- $size
+        if [ "$(quiet planarian "$1")" -lt "$runs" ]; then
+            JUDGE=12s bash /lab/ours "$1" 200 24 100 "$2" 2>/tmp/bench.err >>"$out" || { echo "round $round: planarian, $1 keys failed"; cat /tmp/bench.err; }
+        fi
+        if [ "$(quiet "valkey atomic" "$1")" -lt "$runs" ]; then
+            JUDGE=12s bash /lab/native atomic "$1" 200 24 100 "$2" 2>/tmp/bench.err >>"$out" || { echo "round $round: atomic, $1 keys failed"; cat /tmp/bench.err; }
+        fi
+    done
+done
+# Key by key takes most of a minute whatever the size, so there is one of each.
+for try in 1 2 3; do
+    for size in "50000 384" "200000 512" "800000 768"; do
+        set -- $size
+        [ "$(quiet "valkey keys" "$1")" -gt 0 ] && continue
+        JUDGE=100s LIMIT=95 bash /lab/native keys "$1" 200 24 100 "$2" 2>/tmp/bench.err >>"$out" || { echo "try $try: keys, $1 keys failed"; cat /tmp/bench.err; }
+    done
+done
+echo finished

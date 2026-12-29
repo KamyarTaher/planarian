@@ -1,0 +1,14 @@
+#!/bin/bash
+# Runs inside the lab's VM: removes what a measurement that was broken off has
+# left there, the machines of lab/native and of lab/capacity among it.
+. /lab/env
+planarian down >/dev/null 2>&1
+named() { vx "$1" list 2>/dev/null | awk '$2 ~ /^(native|native-.*|bare|stray)$/ { print $1 }'; }
+for machine in $(named machine); do
+    vx machine stop "$machine" --force --wait >/dev/null 2>&1
+    vx machine remove "$machine" --disks boot >/dev/null 2>&1
+done
+for kind in point disk network; do
+    for one in $(named "$kind"); do vx "$kind" remove "$one" >/dev/null 2>&1; done
+done
+echo "left: $(vx machine list 2>/dev/null | grep -c '^mch_') machines, $(vx disk list 2>/dev/null | grep -c '^dsk_') disks, $(vx point list 2>/dev/null | grep -c '^pnt_') points, $(vx network list 2>/dev/null | grep -c '^net_') networks"

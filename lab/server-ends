@@ -1,0 +1,30 @@
+#!/bin/bash
+# Runs inside the lab's VM: the Valkey server of a shard ends, and init starts
+# another one from the append-only file. The agent has to notice, or the shard
+# could never be split again.
+#   lab/server-ends
+. /lab/env
+planarian down >/dev/null 2>&1
+planarian up -cpus 2 -memory 512 >/dev/null 2>&1 || exit 1
+planarian fill -keys 100000 -value 100 || exit 1
+sleep 2
+id=$(vx machine list 2>/dev/null | awk '$2 == "shop-s1" { print $1 }')
+at=$(planarian status -json | jq -r '.[0].machine.Address')
+from=$(date +%s%3N)
+vx machine exec "$id" --no-terminal -- valkey-cli -s /run/valkey.sock shutdown nosave </dev/null
+answers() { timeout 2 bash -c "exec 3<>/dev/tcp/$at/6379 && printf 'DBSIZE\r\nQUIT\r\n' >&3 && cat <&3" 2>/dev/null | tr -d '\r' | head -1; }
+until [ "$(answers)" = ":100000" ]; do
+    [ $(($(date +%s%3N) - from)) -gt 30000 ] && { echo "the shard did not come back: $(answers)"; planarian status; exit 1; }
+    sleep 0.05
+done
+echo "all 100000 keys are back after $(($(date +%s%3N) - from)) ms"
+sleep 3
+planarian status -json | jq -r '.[].status.timeline[] | (.at[11:23] + "  " + .what)' | tail -4
+(planarian judge -clients 16 -rate 100 -time 6s >/tmp/ends.txt 2>&1 &)
+sleep 1
+planarian split || exit 1
+while pgrep -f "planarian judge" >/dev/null; do sleep 0.1; done
+cat /tmp/ends.txt
+planarian status
+planarian down >/dev/null 2>&1
+grep -q "every answer fits" /tmp/ends.txt

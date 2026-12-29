@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Boots the lab's VM, or two of them with NODES=2, in the background, and waits
+# until SSH answers in each.
+set -euo pipefail
+lab=${LAB:-$HOME/scratch/planarian-lab}
+here=$(cd "$(dirname "$0")" && pwd)
+"$here/build" >/dev/null
+setsid nohup "$here/run" >"$lab/run.log" 2>&1 </dev/null &
+for second in $(seq "${WAIT:-60}"); do
+    if "$here/ssh" true 2>/dev/null && { [ "${NODES:-1}" = 1 ] || NODE=b "$here/ssh" true 2>/dev/null; }; then
+        echo "the lab answers after $second s"
+        exit 0
+    fi
+    sleep 1
+done
+echo "the lab did not answer; see $lab/run.log and $lab/console*.log" >&2
+exit 1

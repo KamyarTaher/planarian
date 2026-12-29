@@ -1,0 +1,45 @@
+# One server that is the whole cluster: the lab's VM. planarian's agent is the
+# one guest service.
+[release]
+url = "http://127.0.0.1:8099"
+version = "0.1.26"
+
+[cluster]
+ssh = "root@10.0.2.15"
+at = "10.0.2.15"
+name_servers = ["10.0.2.3"]
+
+[[cluster.ranges]]
+name = "ports"
+use = "ports"
+blocks = ["10.0.2.15/32"]
+only = [{ from = 30000, to = 32767 }]
+
+[[cluster.ranges]]
+name = "hosts"
+use = "hosts"
+blocks = ["10.0.2.15/32"]
+
+[cluster.worker]
+outside = "eth0"
+
+[[cluster.guest_services]]
+name = "planarian"
+image = "127.0.0.1:5000/planarian/agent:1"
+command = ["/planarian-agent"]
+hooks = ["before-capture", "after-start-from-point", "after-wake"]
+keeps = "/data/planarian"
+
+[[control]]
+name = "ctl-0"
+
+[[worker]]
+name = "worker-0"
+
+[worker.storage.pools.local]
+file = "/var/lib/virtax/pool.img"
+size = "48GiB"
+
+[[ingress]]
+name = "ingress-0"
+addresses = ["10.0.2.15"]

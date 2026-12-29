@@ -1,0 +1,24 @@
+# What lab/ours and lab/native share: how a run is read.
+stolen() { awk '/^cpu / { print $9, $2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 }' /proc/stat; }
+# read_run WAY KEYS VALUE FILE START_MS TOOK_MS EXTRA: one line of JSON. "before" is the longest wait in the second
+# and a half before the move, "during" the longest from its start until a second after its end.
+#
+# With COURSES, a directory, the course of the run is kept there for the chart:
+# the longest wait in each hundredth of a second, counted from the move's start.
+read_run() {
+    local now
+    now=$(stolen)
+    if [ -n "${COURSES:-}" ]; then
+        mkdir -p "$COURSES"
+        jq -c --arg way "$1" --argjson keys "$2" --argjson from "$5" --argjson took "$6" '
+            ($from - .startUnixMicros / 1000) as $at
+            | {way: $way, keys: $keys, took_ms: $took, longest_ms: [.course | to_entries[] | [((.key * 10 - $at) | round), (.value.longestMicros / 100 | floor / 10)]]}' \
+            "$4" >"$COURSES/${1// /-}-$2.json"
+    fi
+    jq -c --arg way "$1" --argjson keys "$2" --argjson value "$3" --argjson from "$5" --argjson took "$6" --argjson extra "$7" \
+        --argjson steal "$(awk -v a="$stolen_before" -v b="$now" 'BEGIN { split(a, x); split(b, y); t = y[2] - x[2]; print t ? int(1000 * (y[1] - x[1]) / t) / 10 : 0 }')" '
+        ($from - .startUnixMicros / 1000) as $at
+        | def longest(a; b): [.course | to_entries[] | (.key * 10) as $t | select($t >= a and $t < b) | .value.longestMicros] | (max // 0) / 100 | floor / 10;
+        {way: $way, keys: $keys, value: $value, took_ms: $took, before_ms: longest($at - 1500; $at), during_ms: longest($at; $at + $took + 1000),
+         p50_us: .p50Micros, p99_us: .p99Micros, requests, errors, unknown, faults: (.faults | length), stolen_percent: $steal} + $extra' "$4"
+}

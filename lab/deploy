@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Runs inside the lab's VM: serves the agent's image to Virtax and has every
+# worker take it up. The machines have to be gone.
+set -euo pipefail
+at=127.0.0.1 workers=("")
+if grep -q lab.node=a /proc/cmdline; then at=192.168.77.1 workers=("" "ssh root@192.168.77.2"); fi
+systemctl stop registry 2>/dev/null || true
+systemctl reset-failed registry 2>/dev/null || true
+install -m 755 /lab/bin/planarian-agent /run/planarian-agent
+systemd-run -q --unit registry /lab/bin/lab-registry -listen "$at:5000" -program /run/planarian-agent
+for _ in $(seq 50); do curl -sf "http://$at:5000/v2/" >/dev/null && break; sleep 0.1; done
+install -m 755 /lab/bin/planarian /usr/local/bin/planarian
+want=$(curl -sfI "http://$at:5000/v2/planarian/agent/manifests/1" | tr -d "\r" | sed -n "s/^Docker-Content-Digest: sha256://p")
+for on in "${workers[@]}"; do $on systemctl restart virtax-worker; done
+for on in "${workers[@]}"; do
+    for _ in $(seq 100); do $on ls /var/lib/virtax/services/guest/planarian/ 2>/dev/null | grep -q "^$want" && break; sleep 0.2; done
+done
+. /lab/env
+for _ in $(seq 100); do [ "$(vx node list 2>/dev/null | grep -c 'worker.*alive')" = "${#workers[@]}" ] && break; sleep 0.2; done
+vx node list
+echo "the agent is $want"

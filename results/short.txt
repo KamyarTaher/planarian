@@ -1,0 +1,12 @@
+left: 0 machines, 0 disks, 0 points, 0 networks
+the host has 1921 MiB, the shard gets 1728 MiB
+100000 keys of 200 bytes in 1.2 s
+   0.002 s  s1 keeps 8194 slots and gives 8190 to s2
+   0.660 s  the machine is captured, and its point is in the pool
+   0.661 s  the copy has a disk
+planarian: Virtax does not start the machine mch_f62e4eb8557898929653: the host has too little memory for it: it may take 1.69 GiB, 1.69 GiB of its own and 0.00 GiB of the memory it starts over that this worker does not have yet, and the host has 1.60 GiB available
+split ended with 1 after 780 ms
+{"requests":14996,"unknown":0,"errors":0,"faults":0,"longest_ms":146}
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0       16384    100600    50 MiB  0-16383
+machines 1, points 0, disks 1

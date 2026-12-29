@@ -1,0 +1,33 @@
+{"took_ms":1288,"cut":{"split":"spb02e9a490e","child":"mch_d0d638909f3a3ecde458","slots":"8193-16383","done":true,"closedMicros":21248,"drainedMicros":1009,"reachedMicros":253,"promotedMicros":1026,"writtenMicros":8783,"offers":1}}
+{"took_ms":1001,"cut":{"split":"sp389e0ef9d1","child":"mch_8c34fe6a07e861e33d93","slots":"4086-8192","done":true,"closedMicros":21357,"drainedMicros":1096,"reachedMicros":335,"promotedMicros":1008,"writtenMicros":11068,"offers":1}}
+{"library":"go-redis","requests":106313,"errors":0,"wrong":0,"longest_ms":{"count":171.522,"pipeline":126.504,"set and get":157.36,"transaction":166.821}}
+{"library":"valkey-go","requests":67007,"errors":0,"wrong":0,"longest_ms":{"count":125.863,"pipeline":456.503,"set and get":124.795,"transaction":67.109}}
+{"library": "valkey-py", "requests": 40445, "errors": 0, "wrong": 0, "longest_ms": {"count": 165.7, "pipeline": 198.4, "stream": 166.2, "set and get": 80.0, "list": 70.3, "at the end": 0}, "said": []}
+{"library": "redis-py", "requests": 38614, "errors": 0, "wrong": 0, "longest_ms": {"count": 68.0, "pipeline": 241.6, "stream": 171.4, "set and get": 154.2, "list": 172.5, "at the end": 0}, "said": []}
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        4086     55777    63 MiB  0-4085
+s2    guest-3          shard     worker-0        8191     56186    68 MiB  8193-16383
+s3    guest-4          shard     worker-0        4107     56694    63 MiB  4086-8192
+every library got what it had written
+{"took_ms":2252,"cut":{"split":"sp2176aa4eb5","child":"mch_a6fdecc0607ba67f9c33","slots":"8190-16383","done":true,"closedMicros":87606,"drainedMicros":26835,"reachedMicros":714,"promotedMicros":698,"writtenMicros":26320,"offers":1}}
+{"took_ms":1515,"cut":{"split":"spfbfc55e504","child":"mch_36896b164683bd7b2fc2","slots":"4083-8189","done":true,"closedMicros":27729,"drainedMicros":1658,"reachedMicros":125,"promotedMicros":1751,"writtenMicros":15309,"offers":1}}
+{"library":"go-redis","requests":71413,"errors":0,"wrong":0,"longest_ms":{"count":201.8,"pipeline":205.828,"set and get":170.96,"transaction":231.426}}
+{"library":"valkey-go","requests":32834,"errors":0,"wrong":0,"longest_ms":{"count":196.025,"pipeline":827.249,"set and get":207.688,"transaction":120.516}}
+{"library": "valkey-py", "requests": 27616, "errors": 0, "wrong": 0, "longest_ms": {"count": 205.6, "pipeline": 507.3, "stream": 195.6, "set and get": 200.9, "list": 200.6, "at the end": 0}, "said": []}
+{"library": "redis-py", "requests": 26404, "errors": 0, "wrong": 0, "longest_ms": {"count": 151.0, "pipeline": 786.7, "stream": 208.6, "set and get": 215.0, "list": 104.7, "at the end": 0}, "said": []}
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        4083     51848    41 MiB  0-4082
+s2    guest-3          shard     worker-0        8194     51452    47 MiB  8190-16383
+s3    guest-4          shard     worker-0        4107     53020    41 MiB  4083-8189
+every library got what it had written
+{"took_ms":1262,"cut":{"split":"spbac45f2ab5","child":"mch_13e8534e61241d315953","slots":"8192-16383","done":true,"closedMicros":25897,"drainedMicros":2038,"reachedMicros":258,"promotedMicros":1093,"writtenMicros":12382,"offers":1}}
+{"took_ms":1017,"cut":{"split":"sp2c581f2244","child":"mch_be646c2a8820b9b07b1d","slots":"4084-8191","done":true,"closedMicros":34004,"drainedMicros":2598,"reachedMicros":464,"promotedMicros":1967,"writtenMicros":15095,"offers":1}}
+{"library":"go-redis","requests":120958,"errors":0,"wrong":0,"longest_ms":{"count":100.753,"pipeline":122.724,"set and get":125.411,"transaction":128.175}}
+{"library":"valkey-go","requests":76298,"errors":0,"wrong":0,"longest_ms":{"count":123.435,"pipeline":166.779,"set and get":127.342,"transaction":130.326}}
+{"library": "valkey-py", "requests": 46335, "errors": 0, "wrong": 0, "longest_ms": {"count": 40.2, "pipeline": 168.5, "stream": 126.8, "set and get": 126.7, "list": 110.5, "at the end": 0}, "said": []}
+{"library": "redis-py", "requests": 45520, "errors": 0, "wrong": 0, "longest_ms": {"count": 120.9, "pipeline": 185.8, "stream": 125.5, "set and get": 47.5, "list": 129.7, "at the end": 0}, "said": []}
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        4084     45966    61 MiB  0-4083
+s2    guest-3          shard     worker-0        8192     47428    71 MiB  8192-16383
+s3    guest-4          shard     worker-0        4108     47555    62 MiB  4084-8191
+every library got what it had written

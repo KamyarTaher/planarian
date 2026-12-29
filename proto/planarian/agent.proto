@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package planarian;
+
+// What an operator's planarian asks the agent in a machine, through Virtax's
+// control API (Inside/Call). Both bodies are JSON, as internal/agent/ask.go
+// has them.
+service Agent {
+  rpc Ask(Question) returns (Answer);
+}
+
+message Question {
+  string op = 1;
+  bytes body = 2;
+}
+
+message Answer {
+  bytes body = 1;
+}

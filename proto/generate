@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Makes internal/pb from the .proto files here. It needs uv (for protoc, from
+# grpcio-tools) and the two Go plugins on PATH.
+set -euo pipefail
+cd "$(dirname "$0")"
+protos=(virtax/control/machine.proto virtax/control/disk.proto virtax/control/point.proto virtax/control/network.proto
+    virtax/control/inside.proto virtax/control/cluster.proto virtax/init/guest.proto planarian/agent.proto)
+# Every file these import, so that each has a Go package.
+mapfile -t all < <(python3 - "${protos[@]}" <<'PY'
+import re, sys, os
+seen, todo = set(), list(sys.argv[1:])
+while todo:
+    name = todo.pop()
+    if name in seen or name.startswith("google/"):
+        continue
+    seen.add(name)
+    todo += re.findall(r'^import(?: public)? "([^"]+)";', open(name).read(), re.M)
+print("\n".join(sorted(seen)))
+PY
+)
+opts=()
+for file in "${all[@]}"; do
+    dir=$(dirname "$file")
+    base=$(basename "$file" .proto)
+    case $dir in
+    virtax/control) package=planarian/internal/pb/control/$base ;;
+    virtax) package=planarian/internal/pb/virtaxpb ;;
+    *) package=planarian/internal/pb/$(basename "$dir")pb ;;
+    esac
+    opts+=("--go_opt=M$file=$package" "--go-grpc_opt=M$file=$package")
+done
+rm -rf ../internal/pb
+mkdir -p ../internal/pb
+uvx -q --from grpcio-tools python -m grpc_tools.protoc -I . --go_out=../internal/pb --go-grpc_out=../internal/pb \
+    --go_opt=module=planarian/internal/pb --go-grpc_opt=module=planarian/internal/pb "${opts[@]}" "${all[@]}"

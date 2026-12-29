@@ -1,0 +1,25 @@
+#!/bin/bash
+# Runs inside the lab's VM: installs Virtax with Virtax's own installer, from
+# the release files in /lab/release. With two VMs it runs in the first.
+set -euo pipefail
+version=${VERSION:-0.1.26}
+at=127.0.0.1 file=/lab/cluster.toml
+if grep -q lab.node=a /proc/cmdline; then
+    at=192.168.77.1 file=/lab/two.toml
+    ssh root@192.168.77.2 'dpkg -i --force-depends /lab/debs/dkms_*.deb' >/var/log/dkms-install-b.log 2>&1
+fi
+mkdir -p /run/mirror/releases /var/lib/virtax-one
+ln -sfn /lab/release "/run/mirror/releases/$version"
+systemctl is-active -q mirror 2>/dev/null ||
+    systemd-run -q --unit mirror --working-directory /run/mirror python3 -m http.server --bind "$at" 8099
+dpkg -i --force-depends /lab/debs/dkms_*.deb >/var/log/dkms-install.log 2>&1
+cd /var/lib/virtax-one
+install -m 755 "/lab/release/virtax-install-linux-x86_64" ./virtax-install
+tar -xzf /lab/release/vx-linux-x86_64.tar.gz -C /usr/local/bin vx
+cp "$file" cluster.toml
+./virtax-install up cluster.toml
+api=10.0.2.15
+[ "$at" = 127.0.0.1 ] || api=$at
+cat >/lab/env <<ENV
+export VIRTAX_API=$api VIRTAX_API_KEY="\$(cat /var/lib/virtax-one/.virtax-state/api-key)"
+ENV

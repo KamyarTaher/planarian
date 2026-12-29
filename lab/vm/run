@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Starts the lab's VM, or two of them with NODES=2, and stays until they end.
+# Their ports are on this host's loopback alone: 4710 SSH, 4711 Virtax's API,
+# 4712 the page, and 4713 the second one's SSH. The two share a wire of their
+# own that ends in this directory.
+set -euo pipefail
+lab=${LAB:-$HOME/scratch/planarian-lab}
+nodes=${NODES:-1}
+kernel=$(uname -r)
+export LD_LIBRARY_PATH=$lab/qemu/usr/lib/x86_64-linux-gnu
+run=$(mktemp -d)
+trap 'kill $(jobs -p) 2>/dev/null; wait 2>/dev/null; rm -rf "$run"' EXIT
+
+vm() {
+    local node=$1 memory=$2 cpus=$3 forward=$4 more=()
+    "$lab/qemu/usr/libexec/virtiofsd" --socket-path "$run/usr$node" --shared-dir /usr --sandbox none --readonly \
+        --cache always --log-level warn >"$lab/virtiofsd-usr$node.log" 2>&1 &
+    "$lab/qemu/usr/libexec/virtiofsd" --socket-path "$run/lab$node" --shared-dir "$lab/share" --sandbox none \
+        --cache never --log-level warn >"$lab/virtiofsd-lab$node.log" 2>&1 &
+    for _ in $(seq 50); do [ -S "$run/usr$node" ] && [ -S "$run/lab$node" ] && break; sleep 0.1; done
+    if [ -n "$node" ]; then
+        local other
+        other=$(tr ab ba <<<"$node")
+        more=(-netdev "dgram,id=wire,local.type=unix,local.path=$run/wire-$node,remote.type=unix,remote.path=$run/wire-$other"
+            -device "virtio-net-pci,netdev=wire,mac=52:54:00:77:00:0$([ "$node" = a ] && echo 1 || echo 2),romfile=")
+    fi
+    "$lab/qemu/usr/bin/qemu-system-x86_64" \
+        -L "$lab/qemu/usr/share/qemu" -L "$lab/qemu/usr/share/seabios" \
+        -machine q35,accel=kvm -cpu host -smp "$cpus" -m "$memory" \
+        -object memory-backend-memfd,id=mem,size="$memory",share=on -numa node,memdev=mem \
+        -kernel "$lab/boot/vmlinuz-$kernel" -initrd "$lab/boot/initrd" \
+        -append "console=ttyS0 net.ifnames=0 quiet loglevel=4 systemd.show_status=0 panic=5${node:+ lab.node=$node}" \
+        -chardev socket,id=usr,path="$run/usr$node" -device vhost-user-fs-pci,chardev=usr,tag=usr \
+        -chardev socket,id=lab,path="$run/lab$node" -device vhost-user-fs-pci,chardev=lab,tag=lab \
+        -netdev user,id=net,"$forward" -device virtio-net-pci,netdev=net,romfile= "${more[@]}" -device virtio-rng-pci \
+        -display none -vga none -serial file:"$lab/console$node.log" -monitor unix:"$lab/monitor$node",server,nowait -no-reboot &
+    machines+=($!)
+}
+
+machines=()
+first=hostfwd=tcp:127.0.0.1:4710-:22,hostfwd=tcp:127.0.0.1:4711-:7400,hostfwd=tcp:127.0.0.1:4712-:4712
+if [ "$nodes" = 2 ]; then
+    vm a "${MEMORY:-3900M}" "${CPUS:-6}" "$first"
+    vm b "${MEMORY_B:-2700M}" "${CPUS:-6}" hostfwd=tcp:127.0.0.1:4713-:22
+else
+    vm "" "${MEMORY:-7168M}" "${CPUS:-6}" "$first"
+fi
+wait "${machines[@]}"

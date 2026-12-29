@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Gets what the lab's VM needs, into one directory. It installs nothing. Run
+# make build first, or build elsewhere and send it with lab/push.
+set -euo pipefail
+lab=${LAB:-$HOME/scratch/planarian-lab}
+version=${VERSION:-0.1.26}
+here=$(cd "$(dirname "$0")/.." && pwd)
+mkdir -p "$lab"/{debs,qemu,share/release,share/debs,share/bin}
+cd "$lab/debs"
+apt-get download qemu-system-x86 qemu-system-common qemu-system-data seabios virtiofsd busybox-static dkms \
+    libslirp0 libfdt1 libpmem1 librdmacm1t64 liburing2 libndctl6 libdaxctl1 libibverbs1
+for package in *.deb; do
+    case $package in dkms_*) cp "$package" "$lab/share/debs/" ;; *) dpkg -x "$package" "$lab/qemu" ;; esac
+done
+cd "$lab/share/release"
+base=https://github.com/boxd-sh/virtax/releases/download/v$version
+for file in virtax-server-linux-x86_64.tar.gz virtax-guest-x86_64.tar.gz virtax-install-linux-x86_64 vx-linux-x86_64.tar.gz \
+    "virtax-host-dkms_${version}_all.deb" manifest.json SHA256SUMS; do
+    [ -s "$file" ] || curl -fsSLO "$base/$file"
+done
+sha256sum -c SHA256SUMS --ignore-missing
+missing=$(LD_LIBRARY_PATH=$lab/qemu/usr/lib/x86_64-linux-gnu ldd "$lab/qemu/usr/bin/qemu-system-x86_64" | grep 'not found' || true)
+[ -z "$missing" ] || { echo "QEMU lacks: $missing" >&2; exit 1; }
+cp "$here"/{bench,capacity,chaos,clear,common,demo,deploy,libraries,measure,native,ours,server-ends,short,two-workers} \
+    "$here"/clients/clients.py "$here"/vm/{cluster.toml,two.toml,install} "$lab/share/"
+if [ -d "$here/../bin/linux-amd64" ]; then
+    cp "$here"/../bin/linux-amd64/{planarian,planarian-agent,lab-registry} "$lab/share/bin/"
+fi
+du -sh "$lab"

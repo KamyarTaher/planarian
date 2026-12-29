@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs inside the lab's VM: one shard, clients that are judged, and a split in
+# the middle. Prints where the time went.
+. /lab/env
+keys=${KEYS:-200000} value=${VALUE:-200} clients=${CLIENTS:-24} rate=${RATE:-0} cpus=${CPUS:-2} memory=${MEMORY:-512}
+planarian down 2>/dev/null
+planarian up -cpus "$cpus" -memory "$memory" 2>/dev/null || exit 1
+planarian fill -keys "$keys" -value "$value"
+(planarian judge -clients "$clients" -rate "$rate" -keys 600 -time 7s -json -course >/tmp/judge.json 2>&1 &)
+sleep 2
+planarian split -json >/tmp/split.json || exit 1
+sleep 6
+jq -c '{total_ms: (.totalMicros/1000), steps: [.steps[] | (.micros/1000|floor)], cut: (.cut | del(.slots, .split, .child))}' /tmp/split.json
+start=$(jq .startUnixMicros /tmp/judge.json) split=$(jq .startUnixMicros /tmp/split.json)
+jq -c --argjson at $(((split - start) / 1000)) '{requests, errors, unknown, faults: (.faults|length), longest_ms: (.longestMicros/1000), p50_us: .p50Micros, p99_us: .p99Micros,
+  over_10ms: [.course | to_entries[] | select(.value.longestMicros > 10000) | [(.key*10 - $at), (.value.longestMicros/1000|floor), .value.done]]}' /tmp/judge.json
+planarian status -json | jq -r '.[] | .machine.name as $n | .status.timeline[] | (.at[17:26] + " " + (.what))' | sort | tail -14
+planarian status

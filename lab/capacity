@@ -1,0 +1,27 @@
+#!/bin/bash
+# Runs inside the lab's VM: how much one shard does behind the agent, and how
+# much the same server does in a machine of the same size without it.
+#   lab/capacity CLIENTS SECONDS
+. /lab/env
+clients=${1:-64} seconds=${2:-4}
+net=$(vx network list 2>/dev/null | awk '$2 == "bare" { print $1 }')
+[ -n "$net" ] || net=$(vx network create --name bare --json | jq -r .id)
+disk=$(vx disk from-image docker.io/valkey/valkey:9.2.2-alpine --name bare --json | jq -r .id)
+vx disk wait "$disk" >/dev/null 2>&1
+bare=$(vx machine create "$disk" --name bare --cpus 2 --memory 512M --net "eth0=$net" --wait --json --command valkey-server -- \
+    --protected-mode no --save "" --appendonly yes --appendfsync everysec --cluster-enabled yes 2>/dev/null | jq -r .id)
+planarian down >/dev/null 2>&1
+planarian up -cpus 2 -memory 512 >/dev/null 2>&1
+A=$(vx machine get "$bare" | grep -oE '10\.64\.[0-9]+\.[0-9]+' | head -1)
+vx machine exec "$bare" --no-terminal -- valkey-cli cluster addslotsrange 0 16383 </dev/null >/dev/null
+until vx machine exec "$bare" --no-terminal -- valkey-cli cluster info </dev/null | grep -q cluster_state:ok; do sleep 0.1; done
+for turn in 1 2 3; do
+    for at in "$A:6379" ""; do
+        planarian judge ${at:+-at $at} -clients "$clients" -keys 2000 -time "${seconds}s" -json |
+            jq -c --arg who "${at:+without the agent}" '{who: (if $who == "" then "behind the agent" else $who end), per_second: (.requests / .seconds | floor), p50_us: .p50Micros, p99_us: .p99Micros, faults: (.faults | length)}'
+    done
+done
+vx machine stop "$bare" --force --wait >/dev/null 2>&1
+vx machine remove "$bare" --disks boot >/dev/null 2>&1
+vx network remove "$net" >/dev/null 2>&1
+planarian down >/dev/null 2>&1

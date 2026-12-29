@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# From the computer planarian is written on: builds for the lab and sends it
+# there. With "agent", the lab's Virtax takes the new agent. With "clients", the
+# client libraries for lab/libraries go too.
+#   lab/push [agent | clients]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+host=${LAB_HOST:?Set LAB_HOST to the SSH destination of your lab host}
+at=${LAB_AT:-scratch/planarian-lab}
+linux() { CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o "$1" "$2"; }
+linux bin/linux-amd64/ ./cmd/...
+linux bin/linux-amd64/lab-registry ./lab/registry
+if [ "${1:-}" = clients ]; then
+    (cd lab/clients && linux ../../bin/linux-amd64/lab-clients .)
+    for library in valkey-6.2.0 redis-8.2.1; do
+        name=${library%-*}
+        ${PIP:-python3 -m pip} download -q --no-deps -d bin/wheels "$name==${library##*-}"
+        mkdir -p "bin/wheels/$name"
+        unzip -qo "bin/wheels/$library"*.whl -d "bin/wheels/$name"
+        rsync -a "bin/wheels/$name" "$host:$at/share/wheels/"
+    done
+fi
+rsync -a lab/ "$host:$at/lab/"
+rsync -a bin/linux-amd64/ "$host:$at/share/bin/"
+# What runs in the lab is found there beside its programs.
+rsync -a lab/{bench,capacity,chaos,clear,common,demo,deploy,libraries,measure,native,ours,server-ends,short,two-workers} \
+    lab/clients/clients.py lab/vm/{cluster.toml,two.toml,install,prepare} "$host:$at/share/"
+ssh -o BatchMode=yes "$host" "cd $at && lab/vm/ssh 'install -m 755 /lab/bin/planarian /usr/local/bin/planarian'"
+if [ "${1:-}" = agent ]; then
+    ssh -o BatchMode=yes "$host" "cd $at && lab/vm/ssh '. /lab/env; planarian down 2>/dev/null; bash /lab/deploy'"
+fi

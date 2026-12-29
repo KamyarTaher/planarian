@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# Makes what the lab's VM starts from, on a Linux host with KVM: the host's own
+# kernel, a small initial ramdisk and a small /etc. It installs nothing: QEMU and
+# virtiofsd come from $LAB/qemu, where lab/vm/fetch unpacked the packages.
+# The VM has the host's /usr, so there is no disk image to fetch.
+set -euo pipefail
+lab=${LAB:-$HOME/scratch/planarian-lab}
+here=$(cd "$(dirname "$0")" && pwd)
+kernel=$(uname -r)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+mkdir -p "$lab/boot" "$lab/share"
+[ -r "$lab/boot/vmlinuz-$kernel" ] || sudo install -m 644 "/boot/vmlinuz-$kernel" "$lab/boot/vmlinuz-$kernel"
+
+# The initial ramdisk: busybox, two modules and ./init.
+mkdir -p "$work/ram/bin" "$work/ram/modules"
+cp "$lab/qemu/usr/bin/busybox" "$work/ram/bin/busybox"
+cp "$here/init" "$work/ram/init"
+chmod 755 "$work/ram/init" "$work/ram/bin/busybox"
+for module in overlay virtiofs; do
+    zstd -qdf "$(modinfo -k "$kernel" -F filename "$module")" -o "$work/ram/modules/$module.ko"
+done
+(cd "$work/ram" && find . | cpio -o -H newc --quiet | gzip -1) >"$lab/boot/initrd"
+
+# /etc: files of the distribution that every host has, by name. No keys, no
+# accounts of people, none of the host's own services.
+root=$work/root
+mkdir -p "$root/etc" "$root/var/lib/dpkg" "$root/var/cache" "$root/var/log" "$root/root/.ssh"
+for name in alternatives bash.bashrc ca-certificates ca-certificates.conf debian_version depmod.d dpkg \
+    environment gai.conf host.conf ld.so.conf ld.so.conf.d ld.so.cache locale.alias locale.conf login.defs \
+    lsb-release modprobe.d nsswitch.conf os-release pam.conf pam.d profile profile.d protocols rpc security \
+    services shells ssl/certs ssl/openssl.cnf sudo.conf sudo_logsrvd.conf xattr.conf nvme default/useradd; do
+    [ -e "/etc/$name" ] || [ -L "/etc/$name" ] || continue
+    mkdir -p "$root/etc/$(dirname "$name")"
+    cp -a "/etc/$name" "$root/etc/$name" 2>/dev/null || true
+done
+mkdir -p "$root/etc/apt"
+for name in sources.list sources.list.d/ubuntu.sources sources.list.d/debian.sources keyrings trusted.gpg.d; do
+    [ -e "/etc/apt/$name" ] || continue
+    mkdir -p "$root/etc/apt/$(dirname "$name")"
+    cp -a "/etc/apt/$name" "$root/etc/apt/$name"
+done
+mkdir -p "$root/etc/apt/apt.conf.d" "$root/var/lib/apt/lists/partial" "$root/var/cache/apt/archives/partial"
+awk -F: '$3 < 1000 || $3 == 65534' /etc/passwd >"$root/etc/passwd"
+awk -F: '$3 < 1000 || $3 == 65534 { print $1 ":" $2 ":" $3 ":" }' /etc/group >"$root/etc/group"
+awk -F: '{ print $1 ":*:20000:0:99999:7:::" }' "$root/etc/passwd" >"$root/etc/shadow"
+awk -F: '{ print $1 ":*::" }' "$root/etc/group" >"$root/etc/gshadow"
+chmod 640 "$root/etc/shadow" "$root/etc/gshadow"
+printf 'root ALL=(ALL:ALL) NOPASSWD: ALL\n' >"$root/etc/sudoers"
+chmod 440 "$root/etc/sudoers"
+echo lab >"$root/etc/hostname"
+printf '127.0.0.1 localhost lab\n10.0.2.15 lab\n' >"$root/etc/hosts"
+printf 'nameserver 10.0.2.3\n' >"$root/etc/resolv.conf"
+head -c 16 /dev/urandom | od -An -tx1 | tr -d ' \n' >"$root/etc/machine-id"
+: >"$root/etc/fstab"
+mkdir -p "$root/etc/systemd"
+: >"$root/etc/systemd/zram-generator.conf"
+
+mkdir -p "$root/etc/systemd/system/multi-user.target.wants" "$root/etc/systemd/network" "$root/etc/ssh"
+cat >"$root/etc/systemd/network/10-eth0.network" <<'NET'
+[Match]
+Name=eth0
+[Network]
+Address=10.0.2.15/24
+Gateway=10.0.2.2
+DNS=10.0.2.3
+LinkLocalAddressing=no
+IPv6AcceptRA=no
+NET
+cat >"$root/etc/ssh/sshd_config" <<'SSHD'
+Port 22
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+UsePAM no
+Subsystem sftp internal-sftp
+SSHD
+cat >"$root/etc/systemd/system/lab.service" <<'UNIT'
+[Unit]
+Description=The lab's own preparation
+After=systemd-networkd.service
+Before=ssh-lab.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/lab/prepare
+[Install]
+WantedBy=multi-user.target
+UNIT
+cat >"$root/etc/systemd/system/ssh-lab.service" <<'UNIT'
+[Unit]
+Description=SSH for the lab
+After=lab.service
+[Service]
+RuntimeDirectory=sshd
+ExecStart=/usr/sbin/sshd -D -e
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+for unit in lab.service ssh-lab.service; do
+    ln -s "/etc/systemd/system/$unit" "$root/etc/systemd/system/multi-user.target.wants/$unit"
+done
+ln -s /usr/lib/systemd/system/systemd-networkd.service "$root/etc/systemd/system/multi-user.target.wants/"
+ln -s /usr/lib/systemd/system/multi-user.target "$root/etc/systemd/system/default.target"
+for unit in ssh.service ssh.socket apparmor.service snapd.service docker.service docker.socket containerd.service \
+    systemd-resolved.service systemd-oomd.service apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service; do
+    ln -s /dev/null "$root/etc/systemd/system/$unit"
+done
+
+[ -f "$lab/share/key" ] || ssh-keygen -q -t ed25519 -N '' -C planarian-lab -f "$lab/share/key"
+install -m 600 "$lab/share/key.pub" "$root/root/.ssh/authorized_keys"
+install -m 600 "$lab/share/key" "$root/root/.ssh/id_ed25519"
+printf 'Host *\n  StrictHostKeyChecking accept-new\n  LogLevel ERROR\n' >"$root/root/.ssh/config"
+chmod 700 "$root/root" "$root/root/.ssh"
+cp /var/lib/dpkg/status "$root/var/lib/dpkg/status"
+mkdir -p "$root/var/lib/dpkg/info" "$root/var/lib/dpkg/updates" "$root/var/lib/dpkg/triggers" "$root/var/lib/dpkg/alternatives"
+: >"$root/var/lib/dpkg/triggers/File"
+: >"$root/var/lib/dpkg/triggers/Unincorp"
+install -m 755 "$here/prepare" "$lab/share/prepare"
+tar -C "$root" --owner=0 --group=0 --numeric-owner -cf "$lab/share/root.tar" .
+ls -l "$lab/boot" "$lab/share/root.tar"

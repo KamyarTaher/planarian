@@ -1,0 +1,34 @@
+   0.003 s  s1 keeps 8166 slots and gives 8218 to s2
+   0.306 s  the machine is captured, and its point is in the pool
+   0.309 s  the copy has a disk
+   2.407 s  the copy runs, and has the writes since the capture
+   2.540 s  the slots are s2's; they were closed for 61.14 ms
+│ Moving machine mch_9e6630ff7e8cb43589dc
+The machine mch_9e6630ff7e8cb43589dc is on worker-0.
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        8166     25218    20 MiB  0-8165
+s2    guest-3          shard     worker-0        8218     25382    20 MiB  8166-16383
+round 1: s1 on worker-0, s2 made on worker-1 and moved to worker-0  {"requests":19983,"unknown":0,"errors":0,"faults":0,"longest_ms":250}  yes
+   0.003 s  s1 keeps 8197 slots and gives 8187 to s2
+   0.256 s  the machine is captured, and its point is in the pool
+   0.257 s  the copy has a disk
+   1.995 s  the copy runs, and has the writes since the capture
+   2.083 s  the slots are s2's; they were closed for 22.64 ms
+│ Moving machine mch_5f226f2586c2de947612
+The machine mch_5f226f2586c2de947612 is on worker-0.
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        8197     25311    20 MiB  0-8196
+s2    guest-3          shard     worker-0        8187     25289    20 MiB  8197-16383
+round 2: s1 on worker-0, s2 made on worker-1 and moved to worker-0  {"requests":20040,"unknown":0,"errors":0,"faults":0,"longest_ms":162}  yes
+   0.003 s  s1 keeps 8180 slots and gives 8204 to s2
+   0.278 s  the machine is captured, and its point is in the pool
+   0.280 s  the copy has a disk
+   1.977 s  the copy runs, and has the writes since the capture
+   2.072 s  the slots are s2's; they were closed for 20.73 ms
+│ Moving machine mch_a6a91e150cbef2a9a65c
+The machine mch_a6a91e150cbef2a9a65c is on worker-0.
+SHARD ADDRESS          ROLE      WORKER         SLOTS      KEYS    MEMORY  OWNS
+s1    guest-2          shard     worker-0        8180     25257    20 MiB  0-8179
+s2    guest-3          shard     worker-0        8204     25343    20 MiB  8180-16383
+round 3: s1 on worker-0, s2 made on worker-1 and moved to worker-0  {"requests":19817,"unknown":0,"errors":0,"faults":0,"longest_ms":140}  yes
+3 of 3 rounds right

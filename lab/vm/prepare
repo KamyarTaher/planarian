@@ -1,0 +1,50 @@
+#!/bin/bash
+# Runs once as the lab's VM starts, before SSH: the modules, and a disk in
+# compressed memory for Virtax, so that nothing is written to the host's disk.
+set -uo pipefail
+# With two of them, the kernel's command line says which one this is: a has the
+# control node, a worker and the pool both workers share, b is the second worker.
+node=$(sed -n 's/.*lab.node=\([ab]\).*/\1/p' /proc/cmdline)
+exec > >(tee "/lab/prepare${node:+-$node}.log") 2>&1
+date -u +%FT%T.%3NZ
+ssh-keygen -A
+modprobe -a kvm_intel zram veth geneve vhost_net nvmet nvmet_tcp nvme_tcp || true
+echo "nested KVM: $(ls -l /dev/kvm 2>&1)"
+zram=zram$(cat /sys/class/zram-control/hot_add)
+echo lz4 >"/sys/block/$zram/comp_algorithm"
+echo 96G >"/sys/block/$zram/disksize"
+echo "${ZRAM_LIMIT:-3000M}" >"/sys/block/$zram/mem_limit"
+mkfs.ext4 -q -O ^has_journal -m 0 -E lazy_itable_init=1,nodiscard "/dev/$zram"
+mkdir -p /var/lib/virtax /var/lib/dkms
+mount -o discard,noatime "/dev/$zram" /var/lib/virtax
+if [ -n "$node" ]; then
+    hostnamectl hostname "lab-$node" 2>/dev/null || hostname "lab-$node"
+    ip link set eth1 mtu 1500 up
+    if [ "$node" = a ]; then
+        ip addr add 192.168.77.1/24 dev eth1
+        ip addr add 192.168.77.11/24 dev eth1
+        # The pool: one NVMe namespace over TCP, in compressed memory again.
+        pool=zram$(cat /sys/class/zram-control/hot_add)
+        echo lz4 >"/sys/block/$pool/comp_algorithm"
+        echo 192G >"/sys/block/$pool/disksize"
+        echo 2000M >"/sys/block/$pool/mem_limit"
+        mount -t configfs none /sys/kernel/config 2>/dev/null
+        cd /sys/kernel/config/nvmet
+        mkdir -p subsystems/nqn.2026-12.lab:pool/namespaces/1 ports/1
+        echo 1 >subsystems/nqn.2026-12.lab:pool/attr_allow_any_host
+        echo -n "/dev/$pool" >subsystems/nqn.2026-12.lab:pool/namespaces/1/device_path
+        echo ce523a37-6d45-4c82-8c87-26be7a23ffe0 >subsystems/nqn.2026-12.lab:pool/namespaces/1/device_nguid
+        echo 1 >subsystems/nqn.2026-12.lab:pool/namespaces/1/enable
+        echo tcp >ports/1/addr_trtype
+        echo ipv4 >ports/1/addr_adrfam
+        echo 192.168.77.1 >ports/1/addr_traddr
+        echo 4420 >ports/1/addr_trsvcid
+        ln -s /sys/kernel/config/nvmet/subsystems/nqn.2026-12.lab:pool ports/1/subsystems/
+        cd /
+        ss -tln | grep 4420
+    else
+        ip addr add 192.168.77.2/24 dev eth1
+    fi
+fi
+df -h / /var/lib/virtax
+echo prepared
