@@ -33,11 +33,15 @@ Stop watch with Ctrl+C. Prepare a fresh shard before each independent experiment
 
 ```sh
 for scene in split kill plan; do
-    lab/vm/ssh 'bash /lab/demo prepare'
+    lab/vm/ssh "bash /lab/demo prepare $scene"
     lab/vm/ssh -t "bash /lab/demo $scene"
 done
 lab/vm/down
 ```
+
+For `plan`, start with one processor and leave room for a second. The planner tests an extra processor on a fork,
+so a shard already at its CPU ceiling cannot run that comparison. When creating a shard manually, set
+`-most-cpus` at least one higher than `-cpus`.
 
 ## Experiments
 

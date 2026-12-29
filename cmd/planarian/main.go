@@ -296,10 +296,18 @@ func judgeIt(ctx context.Context, c *command, args []string) error {
 	if err := c.answer(v, v.String()); err != nil {
 		return err
 	}
-	if !v.OK() {
+	return judgeResult(v)
+}
+
+func judgeResult(v judge.Verdict) error {
+	switch {
+	case len(v.Faults) > 0:
 		return errors.New("the answers do not fit any one order")
+	case v.Errors > 0:
+		return fmt.Errorf("judge recorded %d request errors, first error: %s", v.Errors, v.Error)
+	default:
+		return nil
 	}
-	return nil
 }
 
 // endAgent is for tests of what happens when an agent is killed.

@@ -95,6 +95,10 @@ and counters with increments. A repeated counter value or a read that contradict
 * **In the tests**: 24 protections are taken out of the program one at a time, and the tests notice all 24
   (`go run ./lab/broken`). The judge itself is held against trying every order, on 60,000 small histories.
 
+In two additional filmed agent restarts, the original shard recovered with the full slot range each time.
+The first run had 19 unanswered requests. The second had two request errors. The judge found zero consistency
+faults in both. [Both takes and their limits](results/README.md#filmed-runs) are separate from the 29 chaos rounds.
+
 ## Should you split at all?
 
 `planarian plan` tries it first. It takes one point of the shard while it serves, and starts copies on a network of their

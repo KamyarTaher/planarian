@@ -28,3 +28,30 @@ whole run of 12 seconds. Waits are counted from when a request was due, so that 
 requests that it kept back. `stolen_percent` is how much of the processors' time the host took away meanwhile. `faults`
 is what the judge found: 0 everywhere. `errors` is 1 to 6 in three of the first runs of `valkey keys`: the judge's
 clients did not follow `-ASK` yet, which only that way uses, and counted such a request as an error.
+
+## Filmed runs
+
+The demo starts with 200,000 keys. The judge adds its own keys. The watch page and each terminal scene
+start from a fresh shard. The watch split took 1.679 s, including 25.71 ms with the moving slots closed.
+The terminal used a separate run. Here are both takes of each experiment, in recording order.
+
+| Scene | Requests recorded | Without reply | Request errors | Consistency faults | Longest wait |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Split 1 (shown) | 23,563 | 0 | 0 | 0 | 188.9 ms |
+| Split 2 | 23,451 | 0 | 0 | 0 | 351.0 ms |
+| Agent restart 1 (shown) | 23,336 | 19 | 0 | 0 | 1,145.5 ms |
+| Agent restart 2 | 20,058 | 0 | 2 | 0 | 668.4 ms |
+
+In the first split the moving slots closed for 20.28 ms. In the second they closed for 51.52 ms.
+These intervals exclude the pause for capture. After each restart, `planarian mend` left one shard serving all
+16,384 slots. Request errors count separately from consistency faults. We did not capture the cause of the two
+errors. The CLI now reports the first request error when the judge finds no consistency fault.
+
+The performance plot comes from the 800,000-key courses above. Its peaks of 598 ms and 274 ms come from one run
+each. The README table reports medians over three quiet runs.
+
+For the planner scene, the first attempt used a two-processor shard capped at two. Virtax rejected the
+three-processor trial. The demo now reserves one extra processor at creation. With two processors and a ceiling
+of three, the two trials of that option reached 12,180 and 16,637 requests per second. The planner declined to
+recommend a change. To repeat that setup use `bash /lab/demo prepare` followed by `bash /lab/demo plan`.
+The lab walkthrough uses `prepare plan` for a smaller one-to-two processor comparison.

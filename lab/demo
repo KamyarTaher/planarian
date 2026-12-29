@@ -1,21 +1,27 @@
 #!/bin/bash
 # Runs inside the lab's VM: the scenes of the film, typed at a pace that can be
 # read. Every command is run as it stands, and nothing it prints is made up.
-#   lab/demo prepare | split | kill | plan
+#   lab/demo prepare [plan] | split | kill | plan
 . /lab/env
 type_and_run() {
     printf '\n\033[1;32m$\033[0m '
     for ((i = 0; i < ${#1}; i++)); do printf '%s' "${1:i:1}"; sleep 0.035; done
     sleep 0.5
     echo
-    eval "$1"
+    local result=0
+    eval "$1" || result=$?
     sleep "${2:-1.5}"
+    return "$result"
 }
 case ${1:-} in
 prepare)
     # Off camera: one shard with 200,000 keys. Then: planarian watch
     planarian down >/dev/null 2>&1
-    planarian up -for-tests -cpus 2 -memory 512 && planarian fill -keys 200000 -value 200
+    # The planner tries one extra processor on a fork. Reserve room for it.
+    cpus=2
+    if [ "${2:-}" = plan ]; then cpus=1; fi
+    planarian up -for-tests -cpus "$cpus" -most-cpus "$((cpus + 1))" -memory 512 &&
+        planarian fill -keys 200000 -value 200
     ;;
 split)
     clear
@@ -35,14 +41,16 @@ kill)
     ;;
 plan)
     clear
-    planarian judge -clients 24 -rate 400 -time 100s >/dev/null 2>&1 &
+    planarian judge -clients 24 -rate 270 -time 180s >/dev/null 2>&1 &
     judge=$!
-    type_and_run "planarian plan -target 100ms" 3
+    result=0
+    type_and_run "planarian plan -target 100ms" 3 || result=$?
     kill "$judge" 2>/dev/null || true
     wait "$judge" 2>/dev/null || true
+    exit "$result"
     ;;
 *)
-    echo "lab/demo prepare | split | kill | plan" >&2
+    echo "lab/demo prepare [plan] | split | kill | plan" >&2
     exit 2
     ;;
 esac
