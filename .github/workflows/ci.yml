@@ -44,5 +44,32 @@ jobs:
         run: go test -count=1 -v ./internal/handover ./internal/judge
       - name: Remove each of 24 protections and require a failing test
         run: go run ./lab/broken
+      - name: Build the agent's image from Containerfile
+        run: |
+          make build
+          docker build --platform linux/amd64 -f Containerfile -t planarian-agent:ci .
+      - name: Run the agent in that image
+        run: |
+          # The image has the program that was built: static, for x86-64, and nothing it could load.
+          docker create --name agent planarian-agent:ci
+          docker cp agent:/planarian-agent "$RUNNER_TEMP/planarian-agent"
+          docker rm agent
+          test -x "$RUNNER_TEMP/planarian-agent"
+          cmp bin/linux-amd64/planarian-agent "$RUNNER_TEMP/planarian-agent"
+          file -b "$RUNNER_TEMP/planarian-agent"
+          file -b "$RUNNER_TEMP/planarian-agent" | grep -q '^ELF 64-bit LSB executable, x86-64.*statically linked'
+          # Without a socket's name it says what is missing, and ends with 2.
+          status=0
+          said=$(docker run --rm planarian-agent:ci) || status=$?
+          echo "exit $status: $said"
+          test "$status" = 2
+          grep -q 'init names the socket' <<<"$said"
+          # With one it listens there as it does in a machine, and SIGTERM ends it cleanly.
+          mkdir "$RUNNER_TEMP/services"
+          docker run -d --name agent -v "$RUNNER_TEMP/services:/run/virtax" planarian-agent:ci /run/virtax/planarian
+          for _ in $(seq 100); do [ -S "$RUNNER_TEMP/services/planarian" ] && break; sleep 0.1; done
+          test -S "$RUNNER_TEMP/services/planarian"
+          docker stop agent
+          test "$(docker inspect -f '{{.State.ExitCode}}' agent)" = 0
       - name: Reproduce the benchmark chart
         run: lab/chart results/courses/valkey-atomic-800000.json results/courses/planarian-800000.json | diff -u docs/wait.svg -

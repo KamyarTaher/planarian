@@ -130,8 +130,9 @@ command says that it does not know. A few minutes later the same host was busy, 
 You need a Virtax 0.1.26 cluster on x86-64, and Go 1.27.
 
 1. `make build` makes `bin/planarian` and the agent, `bin/linux-amd64/planarian-agent`.
-2. Put the agent into an image ([Containerfile](Containerfile), one program and nothing else), push it to a registry that
-   your workers reach, and name it in `cluster.toml`. Then run `virtax-install up` again.
+2. Put the agent into an image ([Containerfile](Containerfile), one program and nothing else; CI builds it and starts the
+   agent in it), push it to a registry that your workers reach, and name it in `cluster.toml`. Then run
+   `virtax-install up` again.
 
    ```toml
    [[cluster.guest_services]]
