@@ -27,6 +27,8 @@ The trade-off at 800,000 keys is a higher whole-run p99, 14.6 ms vs 2.1 ms. At 5
 
 ### One split
 
+![How two copies of one snapshot become two halves](docs/handover.svg)
+
 ```console
 $ planarian split
    0.002 s  s1 keeps 8193 slots and gives 8191 to s2

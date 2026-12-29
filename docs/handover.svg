@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 538" role="img" aria-labelledby="t d">
+<title id="t">How two copies of one snapshot become two halves</title>
+<desc id="d">1, fork: one Virtax point gives two machines with identical memories. 2, replay: the copy reads a new Virtax sequence at 0xd0000, starts with 0 slots and catches up on the writes since the capture. 3, offer: the parent closes and drains half its slots and makes one single offer. 4, serve: the copy writes its ownership to disk first, then two independent shards serve.</desc>
+<style>
+svg { font: 15px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.head { font-size: 17px; font-weight: 600; fill: #f0f4f8; }
+.lane { font-size: 12px; font-weight: 600; letter-spacing: 1px; fill: #93a5b8; text-anchor: middle; }
+.step { font-size: 17px; font-weight: 700; letter-spacing: .6px; fill: #f0f4f8; }
+.no { fill: #93a5b8; font-weight: 600; }
+.text { fill: #c7d3df; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; fill: #f0f4f8; }
+.name { font-size: 16px; font-weight: 700; fill: #f0f4f8; }
+.mid { text-anchor: middle; }
+.soft { font-size: 13px; fill: #93a5b8; }
+.ta { font-size: 14px; font-weight: 600; fill: #74b5f8; }
+.tb { font-size: 14px; font-weight: 600; fill: #ff9d68; }
+.ring { fill: none; stroke-width: 10; }
+.s1 { stroke: #338ced; }
+.s2 { stroke: #f47230; }
+.closed { opacity: .8; }
+.empty { stroke: #5a6d85; }
+.track { stroke: #26364a; }
+.rule { stroke: #2d3d53; }
+</style>
+<rect x=".5" y=".5" width="879" height="537" rx="14" fill="#121c2a" stroke="#2d3d53"/>
+<text x="28" y="36" class="head">How two copies of one snapshot become two halves</text>
+<text x="482" y="62" class="lane">PARENT</text>
+<text x="780" y="62" class="lane">COPY</text>
+<line x1="28" x2="852" y1="74" y2="74" class="rule"/>
+<text x="28" y="105" class="step"><tspan class="no">01</tspan> FORK</text>
+<text x="28" y="130" class="text">One snapshot, two identical memories.</text>
+<text x="28" y="150" class="text">Both machines say that every slot is theirs.</text>
+<g transform="translate(482 119)">
+  <circle r="25" class="ring s1"/>
+  <text y="5.5" class="name mid">s1</text>
+</g>
+<text x="482" y="168" class="soft mid">“I own every slot”</text>
+<g transform="translate(780 119)">
+  <circle r="25" class="ring s1"/>
+  <text y="5.5" class="name mid">s1</text>
+</g>
+<text x="780" y="168" class="soft mid">“I own every slot”</text>
+<path d="M528 119H725" fill="none" stroke="#338ced" stroke-width="2"/>
+<path d="M734 119l-11 -6v12z" fill="#338ced"/>
+<text x="631" y="106" class="ta mid">one Virtax point</text>
+<text x="631" y="142" class="soft mid">memory + disks</text>
+<line x1="28" x2="852" y1="178" y2="178" class="rule"/>
+<text x="28" y="209" class="step"><tspan class="no">02</tspan> REPLAY</text>
+<text x="28" y="234" class="text">The copy reads a new Virtax sequence at</text>
+<text x="28" y="254" class="text"><tspan class="mono">0xd0000</tspan>. It starts with 0 slots and catches up.</text>
+<g transform="translate(482 223)">
+  <circle r="25" class="ring s1"/>
+  <text y="5.5" class="name mid">s1</text>
+</g>
+<text x="482" y="272" class="soft mid">serves every slot</text>
+<g transform="translate(780 223)">
+  <circle r="25" class="ring empty" stroke-dasharray="3.272"/>
+  <text y="5.5" class="name mid">0</text>
+</g>
+<text x="780" y="272" class="soft mid">serves nothing yet</text>
+<path d="M528 223H725" fill="none" stroke="#338ced" stroke-width="2"/>
+<path d="M734 223l-11 -6v12z" fill="#338ced"/>
+<rect x="563.4" y="219" width="8" height="8" rx="1.5" fill="#338ced"/>
+<rect x="602.8" y="219" width="8" height="8" rx="1.5" fill="#338ced"/>
+<rect x="642.2" y="219" width="8" height="8" rx="1.5" fill="#338ced"/>
+<rect x="681.6" y="219" width="8" height="8" rx="1.5" fill="#338ced"/>
+<text x="631" y="210" class="ta mid">writes since the capture</text>
+<text x="631" y="246" class="soft mid">partial resync, no full copy</text>
+<line x1="28" x2="852" y1="282" y2="282" class="rule"/>
+<text x="28" y="313" class="step"><tspan class="no">03</tspan> OFFER</text>
+<text x="28" y="338" class="text">The parent closes and drains half its slots,</text>
+<text x="28" y="358" class="text">then makes one single offer.</text>
+<g transform="translate(482 327)">
+  <path d="M1.308 -24.966A25 25 0 0 1 1.308 24.966" class="ring s1"/>
+  <path d="M-1.308 -24.966A25 25 0 0 0 -1.308 24.966" class="ring s2 closed" stroke-dasharray="3.301"/>
+  <text y="5.5" class="name mid">s1</text>
+</g>
+<text x="482" y="376" class="soft mid">half closed, half serving</text>
+<g transform="translate(780 327)">
+  <circle r="25" class="ring empty" stroke-dasharray="3.272"/>
+  <text y="5.5" class="name mid">0</text>
+</g>
+<text x="780" y="376" class="soft mid">reaches the last write</text>
+<path d="M528 327H725" fill="none" stroke="#338ced" stroke-width="2"/>
+<path d="M734 327l-11 -6v12z" fill="#338ced"/>
+<text x="631" y="314" class="ta mid">one offer</text>
+<text x="631" y="350" class="soft mid">slots + final write offset</text>
+<line x1="28" x2="852" y1="386" y2="386" class="rule"/>
+<text x="28" y="417" class="step"><tspan class="no">04</tspan> SERVE</text>
+<text x="28" y="442" class="text">The copy writes its ownership to disk first.</text>
+<text x="28" y="462" class="text">Then two independent shards serve.</text>
+<g transform="translate(482 431)">
+  <circle r="25" class="ring track"/>
+  <path d="M1.308 -24.966A25 25 0 0 1 1.308 24.966" class="ring s1"/>
+  <text y="5.5" class="name mid">s1</text>
+</g>
+<text x="482" y="480" class="soft mid">serves its half</text>
+<g transform="translate(780 431)">
+  <circle r="25" class="ring track"/>
+  <path d="M-1.308 -24.966A25 25 0 0 0 -1.308 24.966" class="ring s2"/>
+  <text y="5.5" class="name mid">s2</text>
+</g>
+<text x="780" y="480" class="soft mid">serves the other half</text>
+<path d="M734 431H537" fill="none" stroke="#f47230" stroke-width="2"/>
+<path d="M528 431l11 -6v12z" fill="#f47230"/>
+<text x="631" y="418" class="tb mid">taken</text>
+<text x="631" y="454" class="soft mid">already on the copy’s disk</text>
+<line x1="28" x2="852" y1="490" y2="490" class="rule"/>
+<text x="28" y="516" class="soft">Never two owners: if the answer is lost, the parent repeats the same offer and keeps that half closed.</text>
+</svg>
