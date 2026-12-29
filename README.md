@@ -9,7 +9,7 @@ Like the flatworm that gave planarian its name, one becomes two.
 
 ## Demo
 
-<!-- demo-video -->
+**[Watch the 2 min 50 s demo on YouTube](https://www.youtube.com/watch?v=LkitnThAQ2A)**
 **[Run the live demo](lab/README.md#replay-the-demo)** · [How the handover works](docs/DESIGN.md) · [Raw measurements](results/README.md)
 
 Start with 200,000 keys and 24 clients. Click **Split the busiest shard** in `planarian watch`.
